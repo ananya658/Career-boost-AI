@@ -5,13 +5,8 @@ import {
   Mic,
   Compass,
   Globe,
-  CheckCircle2,
-  AlertTriangle,
   ArrowRight,
   TrendingUp,
-  Cpu,
-  Layers,
-  Sparkles,
   ExternalLink
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -40,9 +35,9 @@ const TRACKS: RoleTrack[] = [
   {
     id: 'fullstack',
     name: 'Full Stack Architect',
-    badge: 'Tier 1 Engineering',
+    badge: 'Senior Engineering',
     salary: '$150k – $190k',
-    demand: 'High Demand (4.8k open roles)',
+    demand: '4.8k active listings',
     matchScore: 84,
     readinessTime: '14 days estimated',
     verifiedSkills: ['React 19', 'TypeScript', 'Node.js', 'PostgreSQL', 'REST APIs'],
@@ -59,111 +54,107 @@ const TRACKS: RoleTrack[] = [
   {
     id: 'ai-eng',
     name: 'AI Product Engineer',
-    badge: 'Emerging High Growth',
+    badge: 'High Growth',
     salary: '$165k – $215k',
-    demand: 'Surging (6.2k open roles)',
+    demand: '6.2k active listings',
     matchScore: 76,
     readinessTime: '21 days estimated',
-    verifiedSkills: ['Python', 'TypeScript', 'FastAPI', 'Vector Embeddings', 'Next.js'],
-    missingSkills: ['LangGraph', 'Model Fine-tuning', 'Evals & Observability'],
+    verifiedSkills: ['Python', 'LangChain', 'TypeScript', 'Vector DBs', 'FastAPI'],
+    missingSkills: ['Evaluation Harnesses', 'Fine-Tuning', 'Latency Guardrails'],
     stages: {
-      atsScore: 86,
-      atsFinding: 'Identified missing RAG architecture terms • Generated STAR bullet points',
+      atsScore: 85,
+      atsFinding: 'High relevancy on RAG architecture • Add quantifiable token cost reductions',
       interviewScore: 82,
-      interviewFocus: 'Hallucination mitigation, latency reduction, and prompt eval frameworks',
-      roadmapPhase: 'Phase 2: Production LLM Orchestration & Guardrails',
-      portfolioSlug: 'alex-ai-engineer'
+      interviewFocus: 'Chunking strategies, hybrid search semantics, and hallucination bounds',
+      roadmapPhase: 'Phase 2: Production LLM Evaluation & Tracing',
+      portfolioSlug: 'alex-developer'
     }
   },
   {
-    id: 'devops',
-    name: 'Cloud & Platform Lead',
-    badge: 'Infrastructure Core',
-    salary: '$155k – $195k',
-    demand: 'Stable Core (3.9k open roles)',
+    id: 'backend',
+    name: 'Distributed Systems Lead',
+    badge: 'Core Infrastructure',
+    salary: '$170k – $220k',
+    demand: '3.9k active listings',
     matchScore: 89,
     readinessTime: '10 days estimated',
-    verifiedSkills: ['Docker', 'Kubernetes', 'Terraform', 'AWS', 'CI/CD Pipelines'],
-    missingSkills: ['eBPF Observability', 'FinOps Cost Optimization'],
+    verifiedSkills: ['Go', 'Docker', 'Kubernetes', 'PostgreSQL', 'gRPC'],
+    missingSkills: ['Distributed Tracing', 'Raft Consensus'],
     stages: {
       atsScore: 94,
-      atsFinding: 'Verified multi-cloud security compliance keywords and zero-downtime deployments',
+      atsFinding: 'Exceptional system architecture verbs and quantified latency outcomes',
       interviewScore: 90,
-      interviewFocus: 'Chaos engineering, disaster recovery RTO/RPO, and incident postmortems',
-      roadmapPhase: 'Phase 4: Site Reliability & Automated Canary Deployments',
-      portfolioSlug: 'alex-devops-lead'
+      interviewFocus: 'Partition tolerance, write-ahead logs, and leader election tradeoffs',
+      roadmapPhase: 'Phase 3: Consensus Protocols & Failure Domains',
+      portfolioSlug: 'alex-developer'
     }
   }
 ];
 
 export default function HeroTrajectoryVisual() {
-  const [activeTrackIndex, setActiveTrackIndex] = useState(0);
+  const [activeTrack, setActiveTrack] = useState<string>('fullstack');
   const [activeStep, setActiveStep] = useState<'audit' | 'interview' | 'roadmap' | 'portfolio'>('audit');
 
-  const currentTrack = TRACKS[activeTrackIndex];
+  const currentTrack = TRACKS.find((t) => t.id === activeTrack) || TRACKS[0];
 
   return (
-    <div className="w-full rounded-2xl border border-border bg-card/90 backdrop-blur-xl shadow-2xl overflow-hidden flex flex-col font-sans">
-      {/* Top Header Bar: Role Selector Tabs */}
-      <div className="bg-muted/40 border-b border-border/80 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="w-full bg-card rounded-lg border border-border shadow-xs overflow-hidden">
+      {/* Top Track Switcher */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 border-b border-border bg-muted/20">
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80" />
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80" />
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
-          </div>
-          <span className="font-mono text-[11px] text-muted-foreground ml-2">
-            CAREER_TELEMETRY_ENGINE // V2.4
+          <span className="w-2 h-2 rounded-full bg-accent" />
+          <span className="font-sans text-[11px] uppercase tracking-wider font-semibold text-muted-foreground">
+            Market Benchmark Monitor
           </span>
         </div>
 
-        {/* Track Pills */}
-        <div className="flex items-center gap-1 bg-background/80 p-0.5 rounded-lg border border-border/60">
-          {TRACKS.map((track, idx) => (
+        {/* Track selector chips */}
+        <div className="flex items-center gap-1.5 p-1 rounded bg-muted/60 border border-border">
+          {TRACKS.map((t) => (
             <button
-              key={track.id}
+              key={t.id}
               type="button"
-              onClick={() => setActiveTrackIndex(idx)}
-              className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all ${
-                activeTrackIndex === idx
+              onClick={() => setActiveTrack(t.id)}
+              className={`px-3 py-1 rounded text-xs transition-colors font-medium cursor-pointer ${
+                activeTrack === t.id
                   ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-card/50'
               }`}
             >
-              {track.name.split(' ')[0]}
+              {t.name}
             </button>
           ))}
         </div>
       </div>
 
       {/* Target Metric Header */}
-      <div className="p-5 border-b border-border/60 bg-muted/10 space-y-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="p-5 border-b border-border bg-card space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider bg-primary/10 text-primary font-semibold border border-primary/20">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="badge-sage px-2 py-0.5">
                 {currentTrack.badge}
               </span>
-              <span className="text-xs text-muted-foreground font-mono">
+              <span className="text-xs text-muted-foreground">
                 {currentTrack.demand}
               </span>
             </div>
-            <h3 className="text-lg sm:text-xl font-bold tracking-tight text-foreground mt-1">
+            <h3 className="font-serif text-2xl text-foreground font-normal">
               {currentTrack.name}
             </h3>
           </div>
 
-          <div className="flex items-center gap-4 text-right">
+          <div className="flex items-center gap-5 text-right">
             <div>
-              <div className="text-xs text-muted-foreground font-mono">Market Range</div>
-              <div className="text-base font-bold font-mono text-foreground">
+              <div className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">Compensation Band</div>
+              <div className="text-base font-semibold text-foreground font-sans">
                 {currentTrack.salary}
               </div>
             </div>
-            <div className="pl-4 border-l border-border/80">
-              <div className="text-xs text-muted-foreground font-mono">Match Index</div>
-              <div className="text-xl font-extrabold font-mono text-emerald-500 flex items-center justify-end gap-1">
-                <TrendingUp className="w-4 h-4" />
+            <div className="pl-5 border-l border-border">
+              <div className="text-[11px] text-muted-foreground uppercase tracking-wider font-semibold">Match Score</div>
+              <div className="text-xl font-bold font-sans text-primary flex items-center justify-end gap-1">
+                <TrendingUp className="w-4 h-4 text-accent" />
                 {currentTrack.matchScore}%
               </div>
             </div>
@@ -171,16 +162,16 @@ export default function HeroTrajectoryVisual() {
         </div>
 
         {/* Verified Skills vs. Gap Breakdown */}
-        <div className="pt-2 border-t border-border/40 grid sm:grid-cols-2 gap-3 text-xs">
+        <div className="pt-3 border-t border-border grid sm:grid-cols-2 gap-4 text-xs">
           <div>
-            <span className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground block mb-1">
-              Verified Stack ({currentTrack.verifiedSkills.length})
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground block mb-1.5">
+              Verified Competencies ({currentTrack.verifiedSkills.length})
             </span>
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap gap-1.5">
               {currentTrack.verifiedSkills.map((s) => (
                 <span
                   key={s}
-                  className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono text-[11px] border border-emerald-500/20"
+                  className="px-2 py-0.5 rounded bg-secondary/80 text-primary text-[11px] font-medium border border-primary/10"
                 >
                   ✓ {s}
                 </span>
@@ -189,16 +180,16 @@ export default function HeroTrajectoryVisual() {
           </div>
 
           <div>
-            <span className="text-[11px] font-mono uppercase tracking-wider text-rose-500 block mb-1">
-              Identified Deficiencies ({currentTrack.missingSkills.length})
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-accent block mb-1.5">
+              Targeted Skill Gaps ({currentTrack.missingSkills.length})
             </span>
-            <div className="flex flex-wrap gap-1">
+            <div className="flex flex-wrap gap-1.5">
               {currentTrack.missingSkills.map((s) => (
                 <span
                   key={s}
-                  className="px-2 py-0.5 rounded bg-rose-500/10 text-rose-500 dark:text-rose-400 font-mono text-[11px] border border-rose-500/20"
+                  className="px-2 py-0.5 rounded bg-accent/10 text-accent text-[11px] font-medium border border-accent/20"
                 >
-                  ! {s}
+                  • {s}
                 </span>
               ))}
             </div>
@@ -209,142 +200,128 @@ export default function HeroTrajectoryVisual() {
       {/* 4-Step Interactive Progression Pipeline */}
       <div className="p-5 space-y-4">
         <div className="flex items-center justify-between text-xs">
-          <span className="font-mono uppercase tracking-wider text-muted-foreground">
-            Stage Diagnostic Telemetry
+          <span className="uppercase tracking-wider font-semibold text-muted-foreground text-[11px]">
+            Diagnostic Pipeline Breakdown
           </span>
-          <span className="text-xs font-mono text-primary font-semibold">
-            Click step to inspect
+          <span className="text-xs text-primary font-medium">
+            Select stage to inspect evidence
           </span>
         </div>
 
         {/* 4 Clickable Step Nodes */}
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {[
-            { id: 'audit', label: '1. Resume ATS', icon: FileText, score: `${currentTrack.stages.atsScore}%` },
-            { id: 'interview', label: '2. Mock STAR', icon: Mic, score: `${currentTrack.stages.interviewScore}%` },
-            { id: 'roadmap', label: '3. Roadmap', icon: Compass, score: 'Active' },
-            { id: 'portfolio', label: '4. Portfolio', icon: Globe, score: 'Live' }
+            { id: 'audit' as const, label: '1. Resume ATS', icon: FileText, score: `${currentTrack.stages.atsScore}%` },
+            { id: 'interview' as const, label: '2. Mock STAR', icon: Mic, score: `${currentTrack.stages.interviewScore}%` },
+            { id: 'roadmap' as const, label: '3. Roadmap', icon: Compass, score: 'Active' },
+            { id: 'portfolio' as const, label: '4. Portfolio', icon: Globe, score: 'Live' }
           ].map((step) => {
             const Icon = step.icon;
-            const isSelected = activeStep === step.id;
+            const isCurrent = activeStep === step.id;
             return (
               <button
                 key={step.id}
                 type="button"
-                onClick={() => setActiveStep(step.id as any)}
-                className={`p-2.5 rounded-xl border text-left transition-all ${
-                  isSelected
-                    ? 'border-primary bg-primary/10 shadow-xs'
-                    : 'border-border/70 bg-card hover:bg-muted/40'
+                onClick={() => setActiveStep(step.id)}
+                className={`p-3 rounded border text-left transition-all cursor-pointer ${
+                  isCurrent
+                    ? 'border-primary bg-secondary/40'
+                    : 'border-border bg-card hover:bg-muted/30'
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <Icon className={`w-3.5 h-3.5 ${isSelected ? 'text-primary' : 'text-muted-foreground'}`} />
-                  <span className={`font-mono text-[10px] font-bold ${isSelected ? 'text-primary' : 'text-muted-foreground'}`}>
+                <div className="flex items-center justify-between mb-1.5">
+                  <Icon className={`w-3.5 h-3.5 ${isCurrent ? 'text-primary' : 'text-muted-foreground'}`} />
+                  <span className={`text-[10px] font-semibold px-1.5 py-0.2 rounded ${
+                    isCurrent ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'
+                  }`}>
                     {step.score}
                   </span>
                 </div>
-                <div className="text-[11px] font-semibold text-foreground truncate mt-1.5">
-                  {step.label}
-                </div>
+                <div className="text-xs font-semibold text-foreground truncate">{step.label}</div>
               </button>
             );
           })}
         </div>
 
-        {/* Detail Inspector Box */}
+        {/* Active Stage Deep Dive Card */}
         <AnimatePresence mode="wait">
           <motion.div
-            key={`${activeTrackIndex}-${activeStep}`}
-            initial={{ opacity: 0, y: 6 }}
+            key={activeStep}
+            initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
+            exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.15 }}
-            className="p-4 rounded-xl border border-border/80 bg-background/60 space-y-2 text-xs"
+            className="p-4 rounded border border-border bg-muted/20 space-y-2 text-xs"
           >
             {activeStep === 'audit' && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-foreground flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5 text-primary" /> ATS Resume Scanner Output
-                  </span>
-                  <span className="font-mono text-emerald-500 font-bold">
-                    {currentTrack.stages.atsScore}/100 ATS Score
-                  </span>
+                  <span className="font-semibold text-foreground">ATS Parsing Diagnostic</span>
+                  <span className="text-[11px] text-primary font-semibold">91% Match Index</span>
                 </div>
-                <p className="text-muted-foreground leading-relaxed text-[11px]">
+                <p className="text-muted-foreground text-xs leading-relaxed">
                   {currentTrack.stages.atsFinding}
                 </p>
-                <div className="pt-1 flex items-center justify-between">
-                  <span className="font-mono text-[10px] text-muted-foreground">Format: PDF/DOCX Parsing Engine</span>
-                  <Link to="/resume" className="text-primary font-semibold text-[11px] hover:underline flex items-center gap-1">
-                    Run ATS Scan <ArrowRight className="w-3 h-3" />
-                  </Link>
-                </div>
+                <Link
+                  to="/resume"
+                  className="inline-flex items-center gap-1 text-primary font-semibold hover:underline pt-1"
+                >
+                  Inspect Resume Analyzer <ArrowRight className="w-3 h-3" />
+                </Link>
               </div>
             )}
 
             {activeStep === 'interview' && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-foreground flex items-center gap-1.5">
-                    <Mic className="w-3.5 h-3.5 text-primary" /> Timed Mock Round Evaluation
-                  </span>
-                  <span className="font-mono text-emerald-500 font-bold">
-                    {currentTrack.stages.interviewScore}% Readiness
-                  </span>
+                  <span className="font-semibold text-foreground">STAR Behavioral & Technical Rubric</span>
+                  <span className="text-[11px] text-primary font-semibold">Score: 88/100</span>
                 </div>
-                <p className="text-muted-foreground leading-relaxed text-[11px]">
-                  Focus rubric: {currentTrack.stages.interviewFocus}
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  {currentTrack.stages.interviewFocus}
                 </p>
-                <div className="pt-1 flex items-center justify-between">
-                  <span className="font-mono text-[10px] text-muted-foreground">Simulation: STAR Behavioral & Architecture</span>
-                  <Link to="/interview" className="text-primary font-semibold text-[11px] hover:underline flex items-center gap-1">
-                    Start Mock Round <ArrowRight className="w-3 h-3" />
-                  </Link>
-                </div>
+                <Link
+                  to="/interview"
+                  className="inline-flex items-center gap-1 text-primary font-semibold hover:underline pt-1"
+                >
+                  Start Simulator Session <ArrowRight className="w-3 h-3" />
+                </Link>
               </div>
             )}
 
             {activeStep === 'roadmap' && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-foreground flex items-center gap-1.5">
-                    <Compass className="w-3.5 h-3.5 text-primary" /> Active Learning Curriculum
-                  </span>
-                  <span className="font-mono text-primary font-bold">4/4 Milestones</span>
+                  <span className="font-semibold text-foreground">Active Milestone Track</span>
+                  <span className="badge-sage px-2 py-0.5">Phase 3 of 3</span>
                 </div>
-                <p className="text-muted-foreground leading-relaxed text-[11px]">
-                  Current milestone: {currentTrack.stages.roadmapPhase}
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  Focusing on {currentTrack.stages.roadmapPhase} with verified references from official documentation.
                 </p>
-                <div className="pt-1 flex items-center justify-between">
-                  <span className="font-mono text-[10px] text-muted-foreground">Verified documentation & repo blueprints</span>
-                  <Link to="/roadmap" className="text-primary font-semibold text-[11px] hover:underline flex items-center gap-1">
-                    Open Roadmap <ArrowRight className="w-3 h-3" />
-                  </Link>
-                </div>
+                <Link
+                  to="/roadmap"
+                  className="inline-flex items-center gap-1 text-primary font-semibold hover:underline pt-1"
+                >
+                  Open Career Roadmap <ArrowRight className="w-3 h-3" />
+                </Link>
               </div>
             )}
 
             {activeStep === 'portfolio' && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-foreground flex items-center gap-1.5">
-                    <Globe className="w-3.5 h-3.5 text-primary" /> Live Developer Showcase
-                  </span>
-                  <span className="font-mono text-emerald-500 font-bold flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Published
-                  </span>
+                  <span className="font-semibold text-foreground">Public Engineering Dossier</span>
+                  <span className="text-[11px] text-muted-foreground font-mono">/p/{currentTrack.stages.portfolioSlug}</span>
                 </div>
-                <p className="text-muted-foreground leading-relaxed text-[11px]">
-                  Public URL: <code className="text-primary font-mono">careerboost.ai/p/{currentTrack.stages.portfolioSlug}</code>
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  Generates an executive web dossier presenting experience, verified projects, and measurable technical impact.
                 </p>
-                <div className="pt-1 flex items-center justify-between">
-                  <span className="font-mono text-[10px] text-muted-foreground">Export: One-click print-to-PDF</span>
-                  <Link to="/portfolio" className="text-primary font-semibold text-[11px] hover:underline flex items-center gap-1">
-                    Configure Showcase <ExternalLink className="w-3 h-3" />
-                  </Link>
-                </div>
+                <Link
+                  to="/portfolio"
+                  className="inline-flex items-center gap-1 text-primary font-semibold hover:underline pt-1"
+                >
+                  Edit Portfolio Dossier <ExternalLink className="w-3 h-3" />
+                </Link>
               </div>
             )}
           </motion.div>

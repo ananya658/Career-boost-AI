@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Navigate, useSearchParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  Briefcase,
   Mail,
   Lock,
+  User,
   Loader2,
   ArrowRight,
   KeyRound,
@@ -34,6 +34,7 @@ export default function Auth() {
     return 'login';
   });
 
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState(() => {
     return (typeof window !== 'undefined' && sessionStorage.getItem('careerboost-signup-email')) || '';
   });
@@ -43,7 +44,11 @@ export default function Auth() {
     return (typeof window !== 'undefined' && sessionStorage.getItem('careerboost-signup-token')) || '';
   });
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [message, setMessage] = useState(() => {
+    const errorParam = searchParams.get('error_description') || searchParams.get('error');
+    return errorParam ? decodeURIComponent(errorParam.replace(/\+/g, ' ')) : '';
+  });
   const [messageType, setMessageType] = useState<'error' | 'success'>('error');
 
   if (user) {
@@ -77,76 +82,112 @@ export default function Auth() {
 
     try {
       if (mode === 'signup') {
-        if (!email.trim() || !email.includes('@')) {
+        const cleanEmail = email.trim().toLowerCase();
+        if (!cleanEmail || !cleanEmail.includes('@')) {
           throw new Error('Please enter a valid email address.');
+        }
+        if (!password || password.length < 6) {
+          throw new Error('Password must be at least 6 characters long.');
         }
 
         if (isSupabaseConfigured) {
-          const data = await apiRequest<{ verificationToken: string }>('/api/signup-request', {
-            email: email.trim(),
+          const { data, error } = await supabase.auth.signUp({
+            email: cleanEmail,
+            password,
+            options: {
+              data: {
+                full_name: fullName.trim() || cleanEmail.split('@')[0],
+              },
+              emailRedirectTo: `${window.location.origin}/dashboard`,
+            },
           });
-          setVerificationToken(data.verificationToken);
-          sessionStorage.setItem('careerboost-signup-token', data.verificationToken);
-          sessionStorage.setItem('careerboost-signup-email', email.trim());
-          setVerificationCode('');
-          setMode('verify');
+
+          if (error) {
+            throw error;
+          }
+
+          if (data.session) {
+            setMessageType('success');
+            setMessage('Account created successfully! Redirecting...');
+            return;
+          }
+
           setMessageType('success');
-          setMessage('A 6-digit verification code has been dispatched to your email.');
+          setMessage(
+            'Account registration submitted! A confirmation link has been sent to your email. Please click it to verify your account.'
+          );
+          return;
         } else {
-          // In local sandbox mode
-          signInWithDemo(email.trim(), email.split('@')[0]);
+          signInWithDemo(cleanEmail, fullName.trim() || cleanEmail.split('@')[0]);
           return;
         }
-      }
-
-      if (mode === 'verify') {
-        if (!verificationCode.trim()) {
-          throw new Error('Please enter the 6-digit verification code.');
-        }
-
-        await apiRequest('/api/signup-verify', {
-          verificationToken,
-          code: verificationCode.trim(),
-          password,
-        });
-
-        const { error } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
-          password,
-        });
-
-        if (error) throw error;
-
-        sessionStorage.removeItem('careerboost-signup-token');
-        sessionStorage.removeItem('careerboost-signup-email');
       }
 
       if (mode === 'login') {
+        const cleanEmail = email.trim().toLowerCase();
+        if (!cleanEmail) throw new Error('Please enter your email address.');
+        if (!password) throw new Error('Please enter your password.');
+
         if (!isSupabaseConfigured) {
-          signInWithDemo(email.trim() || 'alex.developer@careerboost.ai', 'Alex Developer');
+          signInWithDemo(cleanEmail, cleanEmail.split('@')[0]);
           return;
         }
 
         const { error } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
+          email: cleanEmail,
           password,
         });
 
         if (error) {
-          // If credentials not found or offline, show clear error
           throw error;
         }
+        return;
+      }
+
+      if (mode === 'verify') {
+        const cleanEmail = email.trim().toLowerCase();
+        const cleanCode = verificationCode.trim();
+
+        if (!cleanCode || cleanCode.length < 6) {
+          throw new Error('Please enter the 6-digit verification code.');
+        }
+
+        const data = await apiRequest<{ token?: string; user?: unknown }>('/api/signup-verify', {
+          token: verificationToken,
+          code: cleanCode,
+          email: cleanEmail,
+        });
+
+        if (data.token) {
+          localStorage.setItem('careerboost-auth-token', data.token);
+        }
+
+        sessionStorage.removeItem('careerboost-signup-token');
+        sessionStorage.removeItem('careerboost-signup-email');
+
+        signInWithDemo(cleanEmail, cleanEmail.split('@')[0]);
+        return;
       }
 
       if (mode === 'forgot') {
-        if (!email.trim()) throw new Error('Please enter your account email.');
-        await apiRequest('/api/password-reset-request', { email: email.trim() });
+        const cleanEmail = email.trim().toLowerCase();
+        if (!cleanEmail) throw new Error('Please enter your email address.');
+
+        if (isSupabaseConfigured) {
+          const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+            redirectTo: `${window.location.origin}/reset-password`,
+          });
+          if (error) throw error;
+        } else {
+          await apiRequest('/api/password-reset-request', { email: cleanEmail });
+        }
+
         setMessageType('success');
-        setMessage('If an account exists for this email, password reset instructions have been sent.');
+        setMessage('Password reset instructions sent. Please check your inbox.');
       }
     } catch (err: unknown) {
       setMessageType('error');
-      setMessage(err instanceof Error ? err.message : 'An unexpected error occurred');
+      setMessage(err instanceof Error ? err.message : 'An authentication error occurred');
     } finally {
       setLoading(false);
     }
@@ -158,15 +199,15 @@ export default function Auth() {
     setMessageType('error');
 
     try {
-      const data = await apiRequest<{ verificationToken: string }>('/api/signup-request', {
+      const data = await apiRequest<{ verificationToken: string; devCode?: string }>('/api/signup-request', {
         email: email.trim(),
       });
       setVerificationToken(data.verificationToken);
       sessionStorage.setItem('careerboost-signup-token', data.verificationToken);
       sessionStorage.setItem('careerboost-signup-email', email.trim());
-      setVerificationCode('');
+      setVerificationCode(data.devCode || '');
       setMessageType('success');
-      setMessage('A fresh verification code was sent.');
+      setMessage(data.devCode ? `Dev Mode Code: ${data.devCode}` : 'A fresh verification code was sent.');
     } catch (err: unknown) {
       setMessageType('error');
       setMessage(err instanceof Error ? err.message : 'Failed to resend code');
@@ -176,53 +217,61 @@ export default function Auth() {
   };
 
   const handleGoogleAuth = async () => {
-    setLoading(true);
+    setGoogleLoading(true);
     setMessage('');
-    const { error } = await signInWithGoogle();
+    setMessageType('error');
+
+    const callbackTarget = redirectUrl && redirectUrl !== '/dashboard'
+      ? `${window.location.origin}/auth/callback?next=${encodeURIComponent(redirectUrl)}`
+      : `${window.location.origin}/auth/callback`;
+
+    const { error } = await signInWithGoogle(callbackTarget);
     if (error) {
       setMessageType('error');
       setMessage(error.message);
-      setLoading(false);
+      setGoogleLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4 relative overflow-hidden">
-      {/* Decorative ambient blooms */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[400px] bg-primary/10 rounded-full blur-[120px] pointer-events-none" />
-
+    <div className="min-h-screen flex items-center justify-center bg-[#F7F5F0] text-[#20231F] p-4 relative selection:bg-[#DCE7D9] selection:text-[#173D35]">
       <motion.div
-        initial={{ opacity: 0, y: 15 }}
+        initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
-        className="glass-panel w-full max-w-md p-8 sm:p-10 rounded-3xl border border-border shadow-2xl relative z-10"
+        className="w-full max-w-md p-8 sm:p-10 rounded-md border border-[#E5E3DC] bg-white shadow-xs relative z-10"
       >
         {/* Brand header */}
         <div className="flex flex-col items-center text-center mb-8">
-          <Link to="/" className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-primary to-purple-600 flex items-center justify-center text-white mb-3 shadow-lg shadow-primary/25">
-            <Briefcase className="w-6 h-6" />
+          <Link
+            to="/"
+            className="w-10 h-10 rounded-sm bg-[#173D35] flex items-center justify-center text-white mb-3"
+          >
+            <span className="font-serif font-bold text-base tracking-tighter">CB</span>
           </Link>
-          <h1 className="text-2xl font-bold font-display text-foreground">
-            CareerBoost<span className="text-primary">.ai</span>
+          <h1 className="text-2xl font-serif text-[#20231F]">
+            CareerBoost AI
           </h1>
-          <p className="text-xs text-muted-foreground mt-1">
-            {mode === 'login' && 'Sign in to access your interview reports & resume scores'}
-            {mode === 'signup' && 'Create your account to unlock AI career acceleration'}
-            {mode === 'verify' && 'Verify your email address with the 6-digit security code'}
-            {mode === 'forgot' && 'Reset your password securely'}
+          <p className="text-xs text-[#6B726C] mt-1 max-w-xs leading-relaxed">
+            {mode === 'login' && 'Sign in to access your saved roadmaps, ATS reports, and interview history.'}
+            {mode === 'signup' && 'Create your persistent engineering career account.'}
+            {mode === 'verify' && 'Verify your email address with the 6-digit security code.'}
+            {mode === 'forgot' && 'Request a secure password reset link.'}
           </p>
         </div>
 
         {/* Tab switchers for Login vs Signup */}
         {(mode === 'login' || mode === 'signup') && (
-          <div className="flex rounded-xl bg-muted/60 p-1 mb-6 border border-border/50 text-xs font-bold">
+          <div className="flex rounded-sm bg-[#F7F5F0] p-1 mb-6 border border-[#E5E3DC] text-xs font-medium">
             <button
               type="button"
               onClick={() => {
                 setMode('login');
                 setMessage('');
               }}
-              className={`flex-1 py-2 rounded-lg transition-all ${
-                mode === 'login' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+              className={`flex-1 py-2 rounded-sm transition-all ${
+                mode === 'login'
+                  ? 'bg-white text-[#173D35] font-semibold border border-[#E5E3DC] shadow-xs'
+                  : 'text-[#6B726C] hover:text-[#20231F]'
               }`}
             >
               Sign In
@@ -233,8 +282,10 @@ export default function Auth() {
                 setMode('signup');
                 setMessage('');
               }}
-              className={`flex-1 py-2 rounded-lg transition-all ${
-                mode === 'signup' ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+              className={`flex-1 py-2 rounded-sm transition-all ${
+                mode === 'signup'
+                  ? 'bg-white text-[#173D35] font-semibold border border-[#E5E3DC] shadow-xs'
+                  : 'text-[#6B726C] hover:text-[#20231F]'
               }`}
             >
               Create Account
@@ -245,20 +296,42 @@ export default function Auth() {
         {/* Feedback message */}
         {message && (
           <div
-            className={`p-3.5 rounded-xl mb-5 flex items-start gap-2.5 text-xs font-medium ${
+            className={`p-3.5 rounded-sm mb-5 flex items-start gap-2.5 text-xs font-medium border ${
               messageType === 'success'
-                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                : 'bg-destructive/10 text-destructive border border-destructive/20'
+                ? 'bg-[#DCE7D9]/40 text-[#173D35] border-[#DCE7D9]'
+                : 'bg-[#C96F50]/10 text-[#C96F50] border-[#C96F50]/20'
             }`}
           >
-            {messageType === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" /> : <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />}
+            {messageType === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 text-[#173D35] shrink-0 mt-0.5" />
+            ) : (
+              <AlertCircle className="w-4 h-4 text-[#C96F50] shrink-0 mt-0.5" />
+            )}
             <span>{message}</span>
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {mode === 'signup' && (
+            <div>
+              <label className="block text-xs font-mono font-medium text-[#6B726C] uppercase tracking-wider mb-1.5">
+                Full Name
+              </label>
+              <div className="relative">
+                <input
+                  type="text"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder="Alex Rivera"
+                  className="w-full rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] px-3.5 py-2 text-sm pl-10 outline-none text-[#20231F] focus:border-[#173D35] focus:bg-white transition-colors"
+                />
+                <User className="w-4 h-4 text-[#6B726C] absolute left-3.5 top-2.5" />
+              </div>
+            </div>
+          )}
+
           <div>
-            <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">
+            <label className="block text-xs font-mono font-medium text-[#6B726C] uppercase tracking-wider mb-1.5">
               Email Address
             </label>
             <div className="relative">
@@ -268,16 +341,16 @@ export default function Auth() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 disabled={mode === 'verify'}
-                placeholder="name@company.com"
-                className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm pl-10 outline-none focus:ring-2 focus:ring-primary disabled:opacity-60"
+                placeholder="alex.developer@company.com"
+                className="w-full rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] px-3.5 py-2 text-sm pl-10 outline-none text-[#20231F] focus:border-[#173D35] focus:bg-white transition-colors disabled:opacity-60"
               />
-              <Mail className="w-4 h-4 text-muted-foreground absolute left-3.5 top-3" />
+              <Mail className="w-4 h-4 text-[#6B726C] absolute left-3.5 top-2.5" />
             </div>
           </div>
 
           {mode === 'verify' && (
             <div>
-              <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">
+              <label className="block text-xs font-mono font-medium text-[#6B726C] uppercase tracking-wider mb-1.5">
                 6-Digit Security Code
               </label>
               <div className="relative">
@@ -286,17 +359,18 @@ export default function Auth() {
                   required
                   maxLength={6}
                   value={verificationCode}
-                  onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, ''))}
+                  onChange={(e) => setVerificationCode(e.target.value)}
                   placeholder="123456"
-                  className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm pl-10 font-mono tracking-widest text-center text-lg outline-none focus:ring-2 focus:ring-primary"
+                  className="w-full rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] px-3.5 py-2 text-sm pl-10 outline-none text-[#20231F] font-mono tracking-widest focus:border-[#173D35] focus:bg-white transition-colors"
                 />
-                <KeyRound className="w-4 h-4 text-muted-foreground absolute left-3.5 top-3.5" />
+                <KeyRound className="w-4 h-4 text-[#6B726C] absolute left-3.5 top-2.5" />
               </div>
               <div className="flex justify-end mt-1.5">
                 <button
                   type="button"
                   onClick={handleResendCode}
-                  className="text-xs text-primary hover:underline font-semibold"
+                  disabled={loading}
+                  className="text-[11px] font-mono text-[#173D35] hover:underline"
                 >
                   Resend verification code
                 </button>
@@ -304,10 +378,10 @@ export default function Auth() {
             </div>
           )}
 
-          {(mode === 'login' || mode === 'verify') && (
+          {(mode === 'login' || mode === 'signup') && (
             <div>
-              <div className="flex justify-between items-center mb-1.5">
-                <label className="block text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-mono font-medium text-[#6B726C] uppercase tracking-wider">
                   Password
                 </label>
                 {mode === 'login' && (
@@ -317,7 +391,7 @@ export default function Auth() {
                       setMode('forgot');
                       setMessage('');
                     }}
-                    className="text-xs text-primary hover:underline font-medium"
+                    className="text-[11px] font-mono text-[#173D35] hover:underline"
                   >
                     Forgot password?
                   </button>
@@ -327,12 +401,13 @@ export default function Auth() {
                 <input
                   type="password"
                   required
+                  minLength={6}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm pl-10 outline-none focus:ring-2 focus:ring-primary"
+                  placeholder="••••••••••••"
+                  className="w-full rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] px-3.5 py-2 text-sm pl-10 outline-none text-[#20231F] focus:border-[#173D35] focus:bg-white transition-colors"
                 />
-                <Lock className="w-4 h-4 text-muted-foreground absolute left-3.5 top-3" />
+                <Lock className="w-4 h-4 text-[#6B726C] absolute left-3.5 top-2.5" />
               </div>
             </div>
           )}
@@ -340,68 +415,100 @@ export default function Auth() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 rounded-xl bg-primary text-white font-bold text-sm shadow-lg shadow-primary/25 hover:bg-primary/90 transition-all flex items-center justify-center gap-2 disabled:opacity-50 mt-2"
+            className="w-full py-2.5 rounded-sm bg-[#173D35] text-white font-medium text-xs hover:bg-[#0F2923] transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:opacity-60"
           >
             {loading ? (
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
               <>
-                {mode === 'login' && 'Sign In'}
-                {mode === 'signup' && 'Continue to Verification'}
-                {mode === 'verify' && 'Verify & Enter Platform'}
-                {mode === 'forgot' && 'Send Password Reset Link'}
+                {mode === 'login' && 'Sign In to Workspace'}
+                {mode === 'signup' && 'Create Account'}
+                {mode === 'verify' && 'Verify & Enter'}
+                {mode === 'forgot' && 'Send Reset Instructions'}
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
           </button>
         </form>
 
-        {/* Alternative options */}
-        <div className="my-6 flex items-center gap-3">
-          <div className="h-px bg-border flex-1" />
-          <span className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider">or</span>
-          <div className="h-px bg-border flex-1" />
+        {/* Alternative Auth Provider Divider */}
+        {(mode === 'login' || mode === 'signup') && (
+          <div className="mt-6 space-y-4">
+            <div className="relative flex items-center justify-center">
+              <div className="border-t border-[#E5E3DC] w-full" />
+              <span className="bg-white px-3 text-[11px] font-mono text-[#6B726C] uppercase tracking-wider relative">
+                Or Continue With
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleGoogleAuth}
+              disabled={googleLoading || loading}
+              className="w-full py-2.5 rounded-sm border border-[#E5E3DC] bg-white text-xs font-medium text-[#20231F] hover:bg-[#F7F5F0] transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-60"
+            >
+              {googleLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin text-[#173D35]" />
+              ) : (
+                <>
+                  <svg className="w-4 h-4" viewBox="0 0 24 24">
+                    <path
+                      fill="#4285F4"
+                      d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+                    />
+                  </svg>
+                  <span>Continue with Google</span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
+
+        {/* Demo Fast Access Sandbox */}
+        <div className="mt-6 pt-5 border-t border-[#E5E3DC] flex flex-col items-center">
+          <button
+            type="button"
+            onClick={() => {
+              signInWithDemo('alex.developer@careerboost.ai', 'Alex Developer');
+            }}
+            className="text-xs font-mono text-[#6B726C] hover:text-[#173D35] flex items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <Play className="w-3 h-3 text-[#173D35] fill-[#173D35]" />
+            Launch Instant Demo Sandbox (Bypass Login)
+          </button>
         </div>
 
-        {/* Demo Fast Access */}
-        <button
-          type="button"
-          onClick={() => signInWithDemo('alex.developer@careerboost.ai', 'Alex Developer')}
-          className="w-full py-2.5 rounded-xl border border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary font-bold text-xs flex items-center justify-center gap-2 transition-colors mb-3"
-        >
-          <Play className="w-3.5 h-3.5 fill-primary" />
-          Instant Demo Mode (No Registration Required)
-        </button>
-
-        {/* Google OAuth Button */}
-        <button
-          type="button"
-          onClick={handleGoogleAuth}
-          className="w-full py-2.5 rounded-xl border border-border hover:bg-muted font-semibold text-xs text-foreground flex items-center justify-center gap-2.5 transition-colors"
-        >
-          <svg className="w-4 h-4" viewBox="0 0 24 24">
-            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-          </svg>
-          Continue with Google
-        </button>
-
-        {mode === 'forgot' && (
-          <div className="mt-5 text-center">
+        {/* Return to Home / Reset Switchers */}
+        <div className="mt-4 text-center">
+          {mode === 'forgot' ? (
             <button
               type="button"
               onClick={() => {
                 setMode('login');
                 setMessage('');
               }}
-              className="text-xs text-primary hover:underline font-semibold"
+              className="text-xs font-mono text-[#173D35] hover:underline"
             >
-              Back to Sign In
+              ← Back to Sign In
             </button>
-          </div>
-        )}
+          ) : (
+            <Link to="/" className="text-xs font-mono text-[#6B726C] hover:text-[#20231F] transition-colors">
+              ← Return to Homepage
+            </Link>
+          )}
+        </div>
       </motion.div>
     </div>
   );

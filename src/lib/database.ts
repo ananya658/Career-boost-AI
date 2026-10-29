@@ -1,5 +1,9 @@
+import type { RealtimeChannel, RealtimePostgresChangesPayload } from '@supabase/supabase-js';
 import supabase, { isSupabaseConfigured } from './supabase';
 
+// -----------------------------------------------------------------------------
+// Database Interfaces
+// -----------------------------------------------------------------------------
 export interface UserProfile {
   id?: string;
   user_id: string;
@@ -21,6 +25,7 @@ export interface UserStats {
   level: number;
   resumes_analyzed?: number;
   interviews_completed?: number;
+  created_at?: string;
   updated_at?: string;
 }
 
@@ -38,6 +43,19 @@ export interface SavedJobRecord {
   job_id: string;
   match_score?: number;
   notes?: string;
+  created_at?: string;
+}
+
+export interface JobMatchRecord {
+  id: string;
+  user_id: string;
+  job_title: string;
+  company?: string;
+  match_percentage: number;
+  matching_skills: string[];
+  missing_skills: string[];
+  recommendations: string[];
+  job_description?: string;
   created_at?: string;
 }
 
@@ -100,6 +118,15 @@ export interface PortfolioRecord {
   updated_at?: string;
 }
 
+export interface UserActivityRecord {
+  id: string;
+  user_id: string;
+  type: string;
+  title: string;
+  details?: Record<string, unknown>;
+  created_at: string;
+}
+
 // -----------------------------------------------------------------------------
 // Safe local storage fallbacks for offline or unconfigured environments
 // -----------------------------------------------------------------------------
@@ -118,6 +145,38 @@ function setLocalItem<T>(key: string, value: T): void {
   } catch {
     // Ignore storage quota errors
   }
+}
+
+// -----------------------------------------------------------------------------
+// Realtime Subscriptions with Safe Cleanup
+// -----------------------------------------------------------------------------
+export function subscribeToUserChanges<T extends Record<string, unknown>>(
+  table: string,
+  userId: string,
+  callback: (payload: RealtimePostgresChangesPayload<T>) => void
+): () => void {
+  if (!isSupabaseConfigured || !userId) {
+    return () => {};
+  }
+
+  const channelName = `realtime_${table}_${userId}_${Math.random().toString(36).slice(2, 7)}`;
+  const channel: RealtimeChannel = supabase
+    .channel(channelName)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table,
+        filter: `user_id=eq.${userId}`,
+      },
+      callback
+    )
+    .subscribe();
+
+  return () => {
+    void supabase.removeChannel(channel);
+  };
 }
 
 // -----------------------------------------------------------------------------
@@ -145,9 +204,11 @@ export const getUserProfile = async (userId: string): Promise<UserProfile | null
       .maybeSingle();
 
     if (error) throw error;
-    if (data) return data;
+    if (data) {
+      setLocalItem(`profile_${userId}`, data);
+      return data;
+    }
 
-    // Fallback to local cache if not found
     return getLocalItem<UserProfile | null>(`profile_${userId}`, null);
   } catch {
     return getLocalItem<UserProfile | null>(`profile_${userId}`, null);
@@ -164,7 +225,6 @@ export const upsertUserProfile = async (profile: {
   skills?: string[];
   resume_text?: string;
 }): Promise<UserProfile> => {
-  // Always update local cache
   const existing = getLocalItem<UserProfile>(`profile_${profile.user_id}`, {
     user_id: profile.user_id,
     skills: [],
@@ -220,6 +280,7 @@ export const getUserProgress = async (userId: string): Promise<Progress | null> 
       .maybeSingle();
 
     if (error) throw error;
+    if (data) setLocalItem(`progress_${userId}`, data);
     return data || localVal;
   } catch {
     return localVal;
@@ -254,7 +315,7 @@ export const upsertUserProgress = async (progress: {
 };
 
 export const getUserStats = async (userId: string): Promise<UserStats> => {
-  const defaultStats: UserStats = { user_id: userId, xp: 120, level: 2, resumes_analyzed: 1, interviews_completed: 1 };
+  const defaultStats: UserStats = { user_id: userId, xp: 120, level: 2, resumes_analyzed: 0, interviews_completed: 0 };
   const localVal = getLocalItem<UserStats>(`stats_${userId}`, defaultStats);
 
   if (!isSupabaseConfigured) return localVal;
@@ -267,6 +328,7 @@ export const getUserStats = async (userId: string): Promise<UserStats> => {
       .maybeSingle();
 
     if (error || !data) return localVal;
+    setLocalItem(`stats_${userId}`, data);
     return data;
   } catch {
     return localVal;
@@ -292,7 +354,7 @@ export const awardXp = async (userId: string, amount: number): Promise<UserStats
 };
 
 // -----------------------------------------------------------------------------
-// Saved Jobs
+// Saved Jobs & Custom Matches
 // -----------------------------------------------------------------------------
 export const getSavedJobs = async (userId: string): Promise<string[]> => {
   const localSaved = getLocalItem<string[]>(`saved_jobs_${userId}`, []);
@@ -305,7 +367,9 @@ export const getSavedJobs = async (userId: string): Promise<string[]> => {
       .eq('user_id', userId);
 
     if (error || !data) return localSaved;
-    return data.map((item) => item.job_id);
+    const ids = data.map((item) => item.job_id);
+    setLocalItem(`saved_jobs_${userId}`, ids);
+    return ids;
   } catch {
     return localSaved;
   }
@@ -338,6 +402,63 @@ export const toggleSaveJob = async (
   return { saved: !exists };
 };
 
+export const getSavedJobMatches = async (userId: string): Promise<JobMatchRecord[]> => {
+  const localList = getLocalItem<JobMatchRecord[]>(`job_matches_${userId}`, []);
+  if (!isSupabaseConfigured) return localList;
+
+  try {
+    const { data, error } = await supabase
+      .from('job_matches')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+
+    if (error || !data) return localList;
+    setLocalItem(`job_matches_${userId}`, data);
+    return data as JobMatchRecord[];
+  } catch {
+    return localList;
+  }
+};
+
+export const saveJobMatch = async (
+  userId: string,
+  match: Omit<JobMatchRecord, 'user_id'>
+): Promise<JobMatchRecord> => {
+  const fullRecord: JobMatchRecord = {
+    ...match,
+    user_id: userId,
+    created_at: match.created_at || new Date().toISOString(),
+  };
+
+  const localList = getLocalItem<JobMatchRecord[]>(`job_matches_${userId}`, []);
+  const updatedList = [fullRecord, ...localList.filter((m) => m.id !== fullRecord.id)].slice(0, 30);
+  setLocalItem(`job_matches_${userId}`, updatedList);
+
+  if (isSupabaseConfigured) {
+    try {
+      await supabase.from('job_matches').insert(fullRecord);
+    } catch {
+      // Local fallback preserved
+    }
+  }
+
+  return fullRecord;
+};
+
+export const deleteJobMatch = async (userId: string, id: string): Promise<void> => {
+  const localList = getLocalItem<JobMatchRecord[]>(`job_matches_${userId}`, []);
+  setLocalItem(`job_matches_${userId}`, localList.filter((m) => m.id !== id));
+
+  if (isSupabaseConfigured) {
+    try {
+      await supabase.from('job_matches').delete().eq('id', id).eq('user_id', userId);
+    } catch {
+      // Local fallback preserved
+    }
+  }
+};
+
 // -----------------------------------------------------------------------------
 // Interview History
 // -----------------------------------------------------------------------------
@@ -353,6 +474,7 @@ export const getSavedInterviews = async (userId: string): Promise<InterviewRecor
       .order('created_at', { ascending: false });
 
     if (error || !data || data.length === 0) return localInterviews;
+    setLocalItem(`interviews_${userId}`, data);
     return data as InterviewRecord[];
   } catch {
     return localInterviews;
@@ -401,6 +523,7 @@ export const getSavedResumes = async (userId: string): Promise<ResumeRecord[]> =
       .order('created_at', { ascending: false });
 
     if (error || !data || data.length === 0) return localResumes;
+    setLocalItem(`resumes_${userId}`, data);
     return data as ResumeRecord[];
   } catch {
     return localResumes;
@@ -444,6 +567,193 @@ export const deleteResumeRecord = async (userId: string, id: string): Promise<vo
   if (isSupabaseConfigured) {
     try {
       await supabase.from('resumes').delete().eq('id', id).eq('user_id', userId);
+    } catch {
+      // Safe fallback
+    }
+  }
+};
+
+// -----------------------------------------------------------------------------
+// Career Roadmaps CRUD
+// -----------------------------------------------------------------------------
+export const getSavedRoadmaps = async (userId: string): Promise<RoadmapRecord[]> => {
+  const localRoadmaps = getLocalItem<RoadmapRecord[]>(`roadmaps_${userId}`, []);
+  if (!isSupabaseConfigured) return localRoadmaps;
+
+  try {
+    const { data, error } = await supabase
+      .from('roadmaps')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false });
+
+    if (error || !data) return localRoadmaps;
+    setLocalItem(`roadmaps_${userId}`, data);
+    return data as RoadmapRecord[];
+  } catch {
+    return localRoadmaps;
+  }
+};
+
+export const saveRoadmapRecord = async (
+  userId: string,
+  record: Omit<RoadmapRecord, 'user_id'>
+): Promise<RoadmapRecord> => {
+  const fullRecord: RoadmapRecord = {
+    ...record,
+    user_id: userId,
+    created_at: record.created_at || new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+
+  const localList = getLocalItem<RoadmapRecord[]>(`roadmaps_${userId}`, []);
+  const updatedList = [fullRecord, ...localList.filter((r) => r.id !== fullRecord.id)].slice(0, 10);
+  setLocalItem(`roadmaps_${userId}`, updatedList);
+
+  await awardXp(userId, 30);
+
+  if (isSupabaseConfigured) {
+    try {
+      const { data } = await supabase.from('roadmaps').insert(fullRecord).select().single();
+      if (data) return data as RoadmapRecord;
+    } catch {
+      // Safe fallback
+    }
+  }
+
+  return fullRecord;
+};
+
+export const updateRoadmapRecord = async (
+  userId: string,
+  id: string,
+  updates: Partial<RoadmapRecord>
+): Promise<RoadmapRecord | null> => {
+  const localList = getLocalItem<RoadmapRecord[]>(`roadmaps_${userId}`, []);
+  const target = localList.find((r) => r.id === id);
+  if (target) {
+    const updated = { ...target, ...updates, updated_at: new Date().toISOString() };
+    setLocalItem(
+      `roadmaps_${userId}`,
+      localList.map((r) => (r.id === id ? updated : r))
+    );
+  }
+
+  if (isSupabaseConfigured) {
+    try {
+      const { data } = await supabase
+        .from('roadmaps')
+        .update({ ...updates, updated_at: new Date().toISOString() })
+        .eq('id', id)
+        .eq('user_id', userId)
+        .select()
+        .single();
+      return (data as RoadmapRecord) || null;
+    } catch {
+      // Fallback
+    }
+  }
+
+  return null;
+};
+
+export const deleteRoadmapRecord = async (userId: string, id: string): Promise<void> => {
+  const localList = getLocalItem<RoadmapRecord[]>(`roadmaps_${userId}`, []);
+  setLocalItem(`roadmaps_${userId}`, localList.filter((r) => r.id !== id));
+
+  if (isSupabaseConfigured) {
+    try {
+      await supabase.from('roadmaps').delete().eq('id', id).eq('user_id', userId);
+    } catch {
+      // Safe fallback
+    }
+  }
+};
+
+// -----------------------------------------------------------------------------
+// Portfolios CRUD
+// -----------------------------------------------------------------------------
+export const getUserPortfolio = async (userId: string): Promise<PortfolioRecord | null> => {
+  const local = getLocalItem<PortfolioRecord | null>(`portfolio_${userId}`, null);
+  if (!isSupabaseConfigured) return local;
+
+  try {
+    const { data, error } = await supabase
+      .from('portfolios')
+      .select('*')
+      .eq('user_id', userId)
+      .maybeSingle();
+
+    if (error || !data) return local;
+    setLocalItem(`portfolio_${userId}`, data);
+    return data as PortfolioRecord;
+  } catch {
+    return local;
+  }
+};
+
+export const saveUserPortfolio = async (
+  userId: string,
+  portfolio: Omit<PortfolioRecord, 'user_id'>
+): Promise<PortfolioRecord> => {
+  const fullRecord: PortfolioRecord = {
+    ...portfolio,
+    user_id: userId,
+    updated_at: new Date().toISOString(),
+  };
+
+  setLocalItem(`portfolio_${userId}`, fullRecord);
+  setLocalItem(`public_portfolio_${portfolio.slug}`, fullRecord);
+
+  await awardXp(userId, 40);
+
+  if (isSupabaseConfigured) {
+    try {
+      const { data, error } = await supabase
+        .from('portfolios')
+        .upsert(
+          {
+            ...fullRecord,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'user_id' }
+        )
+        .select()
+        .single();
+
+      if (!error && data) return data as PortfolioRecord;
+    } catch {
+      // Preserve local state
+    }
+  }
+
+  return fullRecord;
+};
+
+// -----------------------------------------------------------------------------
+// User Activity Logging
+// -----------------------------------------------------------------------------
+export const logUserActivity = async (
+  userId: string,
+  type: string,
+  title: string,
+  details: Record<string, unknown> = {}
+): Promise<void> => {
+  const activity: UserActivityRecord = {
+    id: crypto.randomUUID(),
+    user_id: userId,
+    type,
+    title,
+    details,
+    created_at: new Date().toISOString(),
+  };
+
+  const localActivities = getLocalItem<UserActivityRecord[]>(`activities_${userId}`, []);
+  setLocalItem(`activities_${userId}`, [activity, ...localActivities].slice(0, 30));
+
+  if (isSupabaseConfigured) {
+    try {
+      await supabase.from('user_activities').insert(activity);
     } catch {
       // Safe fallback
     }

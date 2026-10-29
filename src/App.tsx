@@ -14,6 +14,7 @@ const InterviewSimulator = lazy(() => import('./pages/InterviewSimulator'));
 const JobMatcher = lazy(() => import('./pages/JobMatcher'));
 const RoadmapGenerator = lazy(() => import('./pages/RoadmapGenerator'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
+const AuthCallback = lazy(() => import('./pages/AuthCallback'));
 const ProfileSettings = lazy(() => import('./pages/ProfileSettings'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
@@ -55,6 +56,7 @@ export default function App() {
         {/* Public Routes */}
         <Route path="/" element={<Landing />} />
         <Route path="/auth" element={<Auth />} />
+        <Route path="/auth/callback" element={<AuthCallback />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/p/:slug" element={<PortfolioView />} />
 

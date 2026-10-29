@@ -1,10 +1,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import {
   Send,
-  Bot,
-  Zap,
   Clock,
-  CheckCircle2,
   RotateCcw,
   Play,
   Pause,
@@ -12,9 +9,12 @@ import {
   History,
   Sparkles,
   ChevronRight,
-  BookOpen
+  BookOpen,
+  Check,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import { getQuestionsForRole, shuffleArray, type InterviewSession } from '../lib/questionsData';
 import {
@@ -26,10 +26,18 @@ import {
 import {
   saveInterviewRecord,
   getSavedInterviews,
+  subscribeToUserChanges,
+  logUserActivity,
   type InterviewRecord
 } from '../lib/database';
 
 type InterviewPhase = 'setup' | 'interviewing' | 'completed' | 'history';
+
+interface ExtendedEvaluationResult extends EvaluationResult {
+  isAiGenerated?: boolean;
+  provider?: string;
+  fallbackReason?: string;
+}
 
 const SAMPLE_ANSWERS: Record<string, string> = {
   JavaScript:
@@ -49,7 +57,7 @@ const SAMPLE_ANSWERS: Record<string, string> = {
 };
 
 export default function InterviewSimulator() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
 
   const [phase, setPhase] = useState<InterviewPhase>('setup');
   const [role, setRole] = useState('Full Stack Developer');
@@ -62,12 +70,13 @@ export default function InterviewSimulator() {
   const [timeLeft, setTimeLeft] = useState(0);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
-  const [currentEvaluation, setCurrentEvaluation] = useState<EvaluationResult | null>(null);
+  const [currentEvaluation, setCurrentEvaluation] = useState<ExtendedEvaluationResult | null>(null);
   const [evaluating, setEvaluating] = useState(false);
 
   // Past interview history state
   const [pastInterviews, setPastInterviews] = useState<InterviewRecord[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [expandedInterviewId, setExpandedInterviewId] = useState<string | null>(null);
 
   const roles = [
     'Full Stack Developer',
@@ -78,22 +87,35 @@ export default function InterviewSimulator() {
   ];
 
   useEffect(() => {
-    if (user && phase === 'history') {
-      let isMounted = true;
-      void getSavedInterviews(user.id)
-        .then((items) => {
-          if (isMounted) setPastInterviews(items);
-        })
-        .finally(() => {
-          if (isMounted) setLoadingHistory(false);
+    let isMounted = true;
+
+    if (user) {
+      if (phase === 'history') {
+        Promise.resolve().then(() => {
+          if (isMounted) setLoadingHistory(true);
         });
+        void getSavedInterviews(user.id)
+          .then((items) => {
+            if (isMounted) setPastInterviews(items);
+          })
+          .finally(() => {
+            if (isMounted) setLoadingHistory(false);
+          });
+      }
+
+      const unsubscribe = subscribeToUserChanges('interviews', user.id, () => {
+        void getSavedInterviews(user.id).then((items) => {
+          if (isMounted) setPastInterviews(items);
+        });
+      });
+
       return () => {
         isMounted = false;
+        unsubscribe();
       };
     }
   }, [user, phase]);
 
-  // Countdown timer effect
   useEffect(() => {
     let interval: ReturnType<typeof setInterval>;
 
@@ -154,8 +176,42 @@ export default function InterviewSimulator() {
     setEvaluating(true);
     const currentQuestion = session.questions[session.currentQuestionIndex];
 
-    // Evaluate answer with rule-based domain analyzer
-    const evaluation = evaluateAnswer(currentAnswer, currentQuestion);
+    let evaluation: ExtendedEvaluationResult = evaluateAnswer(currentAnswer, currentQuestion);
+
+    try {
+      const res = await fetch('/api/ai-evaluate-interview', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          role: session.role,
+          difficulty: session.difficulty,
+          question: currentQuestion.text,
+          answer: currentAnswer,
+        }),
+      });
+
+      if (res.ok) {
+        const aiData = (await res.json()) as ExtendedEvaluationResult;
+        if (aiData && typeof aiData.score === 'number') {
+          evaluation = {
+            score: aiData.score,
+            feedback: aiData.feedback || evaluation.feedback,
+            suggestions: aiData.suggestions?.length ? aiData.suggestions : evaluation.suggestions,
+            confidence: aiData.confidence || evaluation.confidence,
+            strengths: aiData.strengths?.length ? aiData.strengths : evaluation.strengths,
+            weaknesses: aiData.weaknesses?.length ? aiData.weaknesses : evaluation.weaknesses,
+            isAiGenerated: aiData.isAiGenerated,
+            provider: aiData.provider,
+            fallbackReason: aiData.fallbackReason,
+          };
+        }
+      }
+    } catch {
+      // Fallback to rules engine
+    }
 
     const updatedSession: InterviewSession = {
       ...session,
@@ -190,7 +246,6 @@ export default function InterviewSimulator() {
       setSession(updatedSession);
       setPhase('completed');
 
-      // Persist completed interview to history & database
       if (user) {
         const fullSummary = generateInterviewSummary({
           role: session.role,
@@ -200,7 +255,7 @@ export default function InterviewSimulator() {
           feedbacks: session.feedbacks,
         });
 
-        await saveInterviewRecord(user.id, {
+        const record = await saveInterviewRecord(user.id, {
           id: session.id,
           role: session.role,
           difficulty: session.difficulty,
@@ -212,6 +267,13 @@ export default function InterviewSimulator() {
           suggestions: session.suggestions,
           summary: fullSummary,
         });
+
+        setPastInterviews((prev) => [record, ...prev.filter((p) => p.id !== record.id)]);
+        await logUserActivity(
+          user.id,
+          'interview_completed',
+          `Finished ${session.role} mock interview with ${averageScore}% score`
+        );
       }
       return;
     }
@@ -246,22 +308,22 @@ export default function InterviewSimulator() {
   }, [session, role]);
 
   return (
-    <div className="space-y-8 pb-12 max-w-5xl mx-auto">
+    <div className="space-y-6 pb-12 max-w-5xl mx-auto selection:bg-[#DCE7D9] selection:text-[#173D35]">
       {/* Top Header & Navigation */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Interview Simulator</h1>
-          <p className="text-sm text-muted-foreground mt-1">
+          <h1 className="text-2xl sm:text-3xl font-serif text-[#20231F]">Interview Simulator</h1>
+          <p className="text-xs sm:text-sm text-[#6B726C] mt-0.5">
             Real-time interactive technical, architectural, and behavioral mock rounds with instant evaluations.
           </p>
         </div>
 
-        <div className="flex rounded-lg bg-muted/60 p-1 border border-border/60 text-xs font-semibold w-fit">
+        <div className="flex rounded-sm bg-[#F7F5F0] p-1 border border-[#E5E3DC] text-xs font-medium w-fit">
           <button
             type="button"
             onClick={() => setPhase('setup')}
-            className={`px-3 py-1.5 rounded-md transition-all ${
-              phase !== 'history' ? 'bg-card text-foreground shadow-sm font-semibold' : 'text-muted-foreground hover:text-foreground'
+            className={`px-3 py-1.5 rounded-sm transition-all ${
+              phase !== 'history' ? 'bg-white text-[#173D35] font-semibold border border-[#E5E3DC] shadow-xs' : 'text-[#6B726C] hover:text-[#20231F]'
             }`}
           >
             Simulator
@@ -269,40 +331,42 @@ export default function InterviewSimulator() {
           <button
             type="button"
             onClick={() => setPhase('history')}
-            className={`px-3 py-1.5 rounded-md transition-all flex items-center gap-1.5 ${
-              phase === 'history' ? 'bg-card text-foreground shadow-sm font-semibold' : 'text-muted-foreground hover:text-foreground'
+            className={`px-3 py-1.5 rounded-sm transition-all flex items-center gap-1.5 ${
+              phase === 'history' ? 'bg-white text-[#173D35] font-semibold border border-[#E5E3DC] shadow-xs' : 'text-[#6B726C] hover:text-[#20231F]'
             }`}
           >
             <History className="w-3.5 h-3.5" />
-            Interview History
+            Interview History ({pastInterviews.length})
           </button>
         </div>
       </div>
 
       {/* PHASE 1: SETUP FORM */}
       {phase === 'setup' && (
-        <div className="surface-card rounded-2xl p-6 sm:p-8 border border-border space-y-8">
+        <div className="bg-white rounded-md p-6 sm:p-8 border border-[#E5E3DC] space-y-7 shadow-xs">
           {/* Transparency Disclaimer Banner */}
-          <div className="p-4 rounded-2xl bg-primary/10 border border-primary/20 flex items-start gap-3 text-xs leading-relaxed">
-            <Sparkles className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+          <div className="p-4 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC] flex items-start gap-3 text-xs leading-relaxed">
+            <Sparkles className="w-4 h-4 text-[#173D35] shrink-0 mt-0.5" />
             <div>
-              <span className="font-bold text-primary block mb-0.5">Evaluation Mode: Semantic Simulation Engine</span>
-              <p className="text-muted-foreground">
-                Evaluations are performed by our domain NLP evaluator testing keyword density, STAR structure, technical depth, and clarity. When a server AI key is configured in <code className="text-primary font-mono">.env</code>, deep reasoning models provide supplemental conversational feedback.
+              <span className="font-mono text-[11px] font-semibold text-[#173D35] uppercase tracking-wider block mb-0.5">
+                Dual-Engine Evaluation Architecture
+              </span>
+              <p className="text-[#6B726C]">
+                Evaluations run via our domain-specific rubric engine testing keyword coverage, STAR structure, and technical depth. When a server AI provider is configured in <code className="text-[#173D35] font-mono">.env</code>, deep reasoning models provide supplemental conversational feedback with transparent source badges.
               </p>
             </div>
           </div>
 
           <div className="grid sm:grid-cols-2 gap-6">
             {/* Target Job Role */}
-            <div className="space-y-2">
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-mono font-medium text-[#6B726C] uppercase tracking-wider">
                 Target Role
               </label>
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
-                className="w-full rounded-xl border border-border bg-background px-4 py-3 text-sm font-medium outline-none focus:ring-2 focus:ring-primary"
+                className="w-full rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] px-3.5 py-2.5 text-xs text-[#20231F] outline-none focus:border-[#173D35] focus:bg-white transition-colors"
               >
                 {roles.map((r) => (
                   <option key={r} value={r}>{r}</option>
@@ -310,67 +374,61 @@ export default function InterviewSimulator() {
               </select>
             </div>
 
-            {/* Experience & Seniority Level */}
-            <div className="space-y-2">
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                Experience Level
+            {/* Difficulty Level */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-mono font-medium text-[#6B726C] uppercase tracking-wider">
+                Difficulty Tier
               </label>
-              <div className="grid grid-cols-3 gap-2">
-                {(['beginner', 'intermediate', 'advanced'] as const).map((lvl) => (
+              <div className="flex gap-2">
+                {(['beginner', 'intermediate', 'advanced'] as const).map((d) => (
                   <button
-                    key={lvl}
+                    key={d}
                     type="button"
-                    onClick={() => setDifficulty(lvl)}
-                    className={`py-3 rounded-xl text-xs font-bold capitalize transition-all border ${
-                      difficulty === lvl
-                        ? 'bg-primary text-white border-primary shadow-sm'
-                        : 'bg-card border-border hover:bg-muted text-muted-foreground'
+                    onClick={() => setDifficulty(d)}
+                    className={`flex-1 py-2 rounded-sm border text-xs font-medium capitalize transition-all cursor-pointer ${
+                      difficulty === d
+                        ? 'border-[#173D35] bg-[#173D35] text-white shadow-xs'
+                        : 'border-[#E5E3DC] bg-[#F7F5F0] hover:bg-white text-[#6B726C]'
                     }`}
                   >
-                    {lvl}
+                    {d}
                   </button>
                 ))}
               </div>
             </div>
 
-            {/* Category Focus */}
-            <div className="space-y-2">
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                Interview Category Focus
+            {/* Category */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-mono font-medium text-[#6B726C] uppercase tracking-wider">
+                Round Category
               </label>
-              <div className="grid grid-cols-2 gap-2">
-                {(['All-Around', 'Technical', 'Architecture', 'Behavioral'] as const).map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setCategory(cat)}
-                    className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all border ${
-                      category === cat
-                        ? 'bg-primary/15 text-primary border-primary/30'
-                        : 'bg-card border-border hover:bg-muted text-muted-foreground'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value as 'All-Around' | 'Technical' | 'Architecture' | 'Behavioral')}
+                className="w-full rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] px-3.5 py-2.5 text-xs text-[#20231F] outline-none focus:border-[#173D35] focus:bg-white transition-colors"
+              >
+                <option value="All-Around">Comprehensive (Tech + Architecture + Behavioral)</option>
+                <option value="Technical">Pure Technical & Syntax Deep Dives</option>
+                <option value="Architecture">System Design & High-Concurrency Architecture</option>
+                <option value="Behavioral">Behavioral (STAR Method Leadership)</option>
+              </select>
             </div>
 
-            {/* Questions Length */}
-            <div className="space-y-2">
-              <label className="block text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                Number of Questions
+            {/* Question count */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-mono font-medium text-[#6B726C] uppercase tracking-wider">
+                Question Count
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="flex gap-2">
                 {[3, 5, 8].map((count) => (
                   <button
                     key={count}
                     type="button"
                     onClick={() => setQuestionCount(count)}
-                    className={`py-3 rounded-xl text-xs font-bold transition-all border ${
+                    className={`flex-1 py-2 rounded-sm border text-xs font-mono font-semibold transition-all cursor-pointer ${
                       questionCount === count
-                        ? 'bg-primary text-white border-primary shadow-sm'
-                        : 'bg-card border-border hover:bg-muted text-muted-foreground'
+                        ? 'border-[#173D35] bg-[#173D35] text-white shadow-xs'
+                        : 'border-[#E5E3DC] bg-[#F7F5F0] hover:bg-white text-[#6B726C]'
                     }`}
                   >
                     {count} Questions
@@ -380,14 +438,14 @@ export default function InterviewSimulator() {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-border flex justify-end">
+          <div className="pt-4 border-t border-[#E5E3DC] flex justify-end">
             <button
               type="button"
               onClick={startInterview}
-              className="inline-flex items-center gap-2 px-8 py-3.5 rounded-xl bg-primary text-white font-bold text-sm shadow-xl shadow-primary/25 hover:bg-primary/90 transition-all"
+              className="px-6 py-2.5 rounded-sm bg-[#173D35] text-white font-medium text-xs hover:bg-[#0F2923] transition-all flex items-center gap-2 shadow-xs cursor-pointer"
             >
-              <Play className="w-4 h-4 fill-white" />
-              Begin Interview Simulation
+              <Play className="w-3.5 h-3.5 fill-white" />
+              Launch Mock Interview Round
             </button>
           </div>
         </div>
@@ -396,226 +454,242 @@ export default function InterviewSimulator() {
       {/* PHASE 2: ACTIVE INTERVIEWING */}
       {phase === 'interviewing' && session && (
         <div className="space-y-6">
-          {/* Status & Timer Card */}
-          <div className="surface-card rounded-xl p-4 sm:p-5 border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          {/* Progress & Timer Bar */}
+          <div className="bg-white rounded-md p-4 sm:p-5 border border-[#E5E3DC] flex flex-wrap items-center justify-between gap-4 shadow-xs">
             <div className="flex items-center gap-3">
-              <span className="w-8 h-8 rounded-lg bg-primary/10 text-primary font-bold flex items-center justify-center text-xs font-mono">
-                Q{session.currentQuestionIndex + 1}
+              <span className="w-8 h-8 rounded-sm bg-[#DCE7D9] text-[#173D35] flex items-center justify-center font-mono font-bold text-xs">
+                {session.currentQuestionIndex + 1}/{session.questions.length}
               </span>
               <div>
-                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
-                  Question {session.currentQuestionIndex + 1} of {session.questions.length}
+                <span className="text-xs text-[#6B726C] font-mono">
+                  {session.role} ({session.difficulty})
                 </span>
-                <span className="text-sm font-semibold text-foreground">
-                  {session.questions[session.currentQuestionIndex].category} • {session.role}
-                </span>
+                <p className="text-xs font-semibold text-[#20231F]">
+                  Category: {session.questions[session.currentQuestionIndex]?.category}
+                </p>
               </div>
             </div>
 
             <div className="flex items-center gap-3">
-              <div
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold ${
-                  timeLeft < 30 ? 'bg-destructive/15 text-destructive animate-pulse' : 'bg-muted text-foreground'
-                }`}
-              >
+              <div className={`flex items-center gap-2 px-3 py-1.5 rounded-sm border text-xs font-mono font-bold ${
+                timeLeft < 30 ? 'border-[#C96F50] bg-[#C96F50]/10 text-[#C96F50] animate-pulse' : 'border-[#E5E3DC] bg-[#F7F5F0] text-[#20231F]'
+              }`}>
                 <Clock className="w-3.5 h-3.5" />
                 {Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}
               </div>
-
               <button
                 type="button"
                 onClick={() => setIsTimerRunning(!isTimerRunning)}
-                className="p-1.5 rounded-lg border border-border hover:bg-muted text-muted-foreground transition-colors"
+                className="p-1.5 rounded-sm border border-[#E5E3DC] bg-white hover:bg-[#F7F5F0] text-[#6B726C]"
                 title={isTimerRunning ? 'Pause timer' : 'Resume timer'}
               >
-                {isTimerRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                {isTimerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
               </button>
             </div>
           </div>
 
-          {/* Active Question Prompt */}
-          <div className="surface-card rounded-2xl p-6 sm:p-7 border border-border space-y-4">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider font-mono">
-                {session.questions[session.currentQuestionIndex].difficulty}
-              </span>
-              <span className="text-xs text-muted-foreground">Target Response Time: {session.questions[session.currentQuestionIndex].timeLimit}s</span>
+          {/* Active Question Card */}
+          <div className="bg-white rounded-md p-6 sm:p-8 border border-[#E5E3DC] space-y-4 shadow-xs">
+            <div className="flex items-start justify-between gap-4">
+              <h2 className="text-base sm:text-lg font-serif text-[#20231F] leading-relaxed">
+                "{session.questions[session.currentQuestionIndex]?.text}"
+              </h2>
             </div>
 
-            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-foreground leading-snug">
-              "{session.questions[session.currentQuestionIndex].text}"
-            </h2>
-
-            {/* Answer Input */}
-            <div className="pt-2">
-              <textarea
-                value={currentAnswer}
-                onChange={(e) => setCurrentAnswer(e.target.value)}
-                disabled={showFeedback}
-                rows={7}
-                placeholder="Type your response here. For best results, use the STAR format: specify the Situation, Task, your direct Action, and quantifiable Results..."
-                className="w-full rounded-xl border border-border bg-background p-4 text-xs font-mono outline-none focus:ring-2 focus:ring-primary disabled:opacity-60 resize-y"
-              />
-              <div className="flex justify-between items-center text-xs text-muted-foreground mt-2 px-1">
-                <span>Words: {currentAnswer.trim().split(/\s+/).filter(Boolean).length}</span>
-                <span>Expected Keywords: {session.questions[session.currentQuestionIndex].expectedKeywords.slice(0, 3).join(', ')}</span>
+            {/* Answer Input Area */}
+            <div className="space-y-2 pt-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-mono font-medium text-[#6B726C] uppercase tracking-wider">
+                  Your Answer
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setCurrentAnswer(currentSampleAnswer)}
+                  className="text-xs font-mono text-[#173D35] hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+                >
+                  <BookOpen className="w-3 h-3" />
+                  Load Sample Answer
+                </button>
               </div>
+              <textarea
+                rows={6}
+                value={currentAnswer}
+                disabled={showFeedback || evaluating}
+                onChange={(e) => setCurrentAnswer(e.target.value)}
+                placeholder="Type your response here using the STAR method (Situation, Task, Action, Result), addressing trade-offs, architecture, and edge cases..."
+                className="w-full rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] p-4 text-xs outline-none focus:border-[#173D35] focus:bg-white text-[#20231F] leading-relaxed transition-colors disabled:opacity-75"
+              />
             </div>
 
+            {/* Action Bar */}
             {!showFeedback ? (
               <div className="flex justify-end pt-2">
                 <button
                   type="button"
-                  disabled={!currentAnswer.trim() || evaluating}
+                  disabled={evaluating || !currentAnswer.trim()}
                   onClick={submitAnswer}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-primary-foreground font-semibold text-xs hover:bg-primary/95 disabled:opacity-50 transition-colors"
+                  className="px-6 py-2.5 rounded-sm bg-[#173D35] text-white font-medium text-xs hover:bg-[#0F2923] transition-all flex items-center gap-2 shadow-xs disabled:opacity-50 cursor-pointer"
                 >
-                  <Send className="w-4 h-4" />
-                  Submit Answer for AI Evaluation
+                  {evaluating ? (
+                    <>
+                      <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      Evaluating Technical Depth...
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-3.5 h-3.5" />
+                      Submit Answer for Assessment
+                    </>
+                  )}
                 </button>
               </div>
             ) : null}
           </div>
 
-          {/* Answer Evaluation Feedback Card */}
-          <AnimatePresence>
-            {showFeedback && currentEvaluation && (
-              <motion.div
-                initial={{ opacity: 0, y: 15 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="surface-card rounded-2xl p-6 sm:p-7 border border-primary/25 space-y-6"
-              >
-                <div className="flex items-center justify-between border-b border-border/50 pb-4">
-                  <div className="flex items-center gap-2.5">
-                    <div className="p-2 rounded-xl bg-primary/10 text-primary">
-                      <Bot className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-foreground text-base">Instant Answer Evaluation</h3>
-                      <p className="text-xs text-muted-foreground">Detailed performance breakdown</p>
-                    </div>
-                  </div>
-                  <span
-                    className={`text-2xl font-extrabold font-display px-3 py-1 rounded-xl ${
-                      currentEvaluation.score >= 80
-                        ? 'text-emerald-500 bg-emerald-500/10'
-                        : currentEvaluation.score >= 55
-                        ? 'text-amber-500 bg-amber-500/10'
-                        : 'text-destructive bg-destructive/10'
-                    }`}
-                  >
+          {/* Instant Evaluation Feedback Card */}
+          {showFeedback && currentEvaluation && (
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="bg-white rounded-md p-6 sm:p-8 border border-[#E5E3DC] space-y-6 shadow-xs"
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E5E3DC]">
+                <div className="flex items-center gap-3">
+                  <div className={`w-11 h-11 rounded-sm flex items-center justify-center font-mono font-bold text-base border ${
+                    currentEvaluation.score >= 80
+                      ? 'bg-[#DCE7D9] text-[#173D35] border-[#173D35]/20'
+                      : currentEvaluation.score >= 60
+                      ? 'bg-[#F7F5F0] text-[#173D35] border-[#E5E3DC]'
+                      : 'bg-[#C96F50]/10 text-[#C96F50] border-[#C96F50]/20'
+                  }`}>
                     {currentEvaluation.score}%
-                  </span>
+                  </div>
+                  <div>
+                    <h3 className="font-serif text-[#20231F] text-base">Response Evaluation</h3>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className={`text-[11px] font-mono px-2 py-0.5 rounded-sm ${
+                        currentEvaluation.isAiGenerated
+                          ? 'bg-[#DCE7D9] text-[#173D35] border border-[#173D35]/20 font-semibold'
+                          : 'bg-[#F7F5F0] text-[#6B726C] border border-[#E5E3DC]'
+                      }`}>
+                        {currentEvaluation.isAiGenerated
+                          ? `Powered by AI (${currentEvaluation.provider || 'LLM'})`
+                          : 'Semantic Rules Engine'}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="space-y-4">
-                  <div className="p-4 rounded-xl bg-muted/40 text-xs text-foreground leading-relaxed">
-                    <span className="font-bold block mb-1">Feedback Summary:</span>
-                    {currentEvaluation.feedback}
-                  </div>
+                <button
+                  type="button"
+                  onClick={nextQuestion}
+                  className="px-6 py-2.5 rounded-sm bg-[#173D35] text-white font-medium text-xs hover:bg-[#0F2923] transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                >
+                  {session.currentQuestionIndex + 1 >= session.questions.length ? 'Finalize & View Full Report' : 'Next Question'}
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
 
-                  {/* Strengths & Suggestions */}
-                  <div className="grid sm:grid-cols-2 gap-4 text-xs">
-                    {currentEvaluation.strengths.length > 0 && (
-                      <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 space-y-1.5">
-                        <span className="font-bold text-emerald-500 flex items-center gap-1.5">
-                          <CheckCircle2 className="w-4 h-4" /> Demonstrated Strengths
-                        </span>
-                        <ul className="space-y-1 text-muted-foreground pl-5 list-disc">
-                          {currentEvaluation.strengths.map((s, idx) => (
-                            <li key={idx}>{s}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
+              {/* Assessment Text */}
+              <div className="space-y-1.5 text-xs">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-[#6B726C] font-semibold block">
+                  Assessment Diagnosis:
+                </span>
+                <p className="text-[#20231F] leading-relaxed bg-[#F7F5F0] p-4 rounded-sm border border-[#E5E3DC]">
+                  {currentEvaluation.feedback}
+                </p>
+              </div>
 
-                    {currentEvaluation.suggestions.length > 0 && (
-                      <div className="p-4 rounded-xl bg-blue-500/10 border border-blue-500/20 space-y-1.5">
-                        <span className="font-bold text-blue-500 flex items-center gap-1.5">
-                          <Zap className="w-4 h-4" /> Next Steps to Elevate Answer
-                        </span>
-                        <ul className="space-y-1 text-muted-foreground pl-5 list-disc">
-                          {currentEvaluation.suggestions.map((s, idx) => (
-                            <li key={idx}>{s}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Benchmark Sample Answer */}
-                  <div className="p-4 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs space-y-1.5">
-                    <span className="font-bold text-purple-400 flex items-center gap-1.5">
-                      <BookOpen className="w-4 h-4" /> Benchmark Ideal Answer (Staff Level)
+              {/* Strengths & Weaknesses */}
+              <div className="grid sm:grid-cols-2 gap-4">
+                {currentEvaluation.strengths?.length > 0 && (
+                  <div className="p-4 rounded-sm bg-white border border-[#E5E3DC] space-y-2">
+                    <span className="text-xs font-mono font-semibold text-[#173D35] uppercase tracking-wider block">
+                      Demonstrated Strengths
                     </span>
-                    <p className="text-muted-foreground italic leading-relaxed">
-                      "{currentSampleAnswer}"
-                    </p>
+                    <ul className="space-y-1 text-xs text-[#6B726C]">
+                      {currentEvaluation.strengths.map((s, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <Check className="w-3.5 h-3.5 text-[#173D35] shrink-0 mt-0.5" />
+                          <span>{s}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                </div>
+                )}
 
-                {/* Progress Forward Button */}
-                <div className="flex justify-end pt-2">
-                  <button
-                    type="button"
-                    onClick={nextQuestion}
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-primary text-white font-bold text-sm shadow-lg shadow-primary/25 hover:bg-primary/90 transition-all"
-                  >
-                    {session.currentQuestionIndex + 1 >= session.questions.length
-                      ? 'Complete Interview & View Report'
-                      : 'Next Question'}
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+                {currentEvaluation.suggestions?.length > 0 && (
+                  <div className="p-4 rounded-sm bg-white border border-[#E5E3DC] space-y-2">
+                    <span className="text-xs font-mono font-semibold text-[#C96F50] uppercase tracking-wider block">
+                      Recommended Improvements
+                    </span>
+                    <ul className="space-y-1 text-xs text-[#6B726C]">
+                      {currentEvaluation.suggestions.map((s, idx) => (
+                        <li key={idx} className="flex items-start gap-2">
+                          <ChevronRight className="w-3.5 h-3.5 text-[#C96F50] shrink-0 mt-0.5" />
+                          <span>{s}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          )}
         </div>
       )}
 
       {/* PHASE 3: COMPLETED REPORT */}
       {phase === 'completed' && session && (
-        <div className="surface-card rounded-2xl p-6 sm:p-8 border border-border space-y-8">
-          <div className="text-center space-y-3 max-w-xl mx-auto">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center mx-auto">
-              <Award className="w-7 h-7" />
+        <div className="bg-white rounded-md p-6 sm:p-8 border border-[#E5E3DC] space-y-8 shadow-xs">
+          <div className="text-center space-y-2">
+            <div className="w-12 h-12 rounded-sm bg-[#DCE7D9] text-[#173D35] flex items-center justify-center mx-auto mb-2">
+              <Award className="w-6 h-6" />
             </div>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Interview Session Complete</h2>
-            <p className="text-xs sm:text-sm text-muted-foreground">
-              You scored an average of <span className="text-foreground font-semibold font-mono">{session.totalScore}%</span> across {session.questions.length} questions for <span className="text-primary font-semibold">{session.role}</span>.
+            <h2 className="text-2xl font-serif text-[#20231F]">Simulation Round Complete</h2>
+            <p className="text-xs text-[#6B726C] max-w-md mx-auto">
+              Your responses have been benchmarked and saved to your persistent CareerBoost profile.
             </p>
           </div>
 
-          <div className="grid sm:grid-cols-3 gap-4">
-            <div className="p-4 rounded-xl surface-card border border-border text-center space-y-1">
-              <span className="text-[11px] text-muted-foreground uppercase font-medium">Readiness Index</span>
-              <div className="text-2xl font-bold font-mono text-emerald-500">{session.totalScore}%</div>
-              <p className="text-[11px] text-muted-foreground">{session.totalScore >= 75 ? 'Ready for Screen' : 'Needs Reinforcement'}</p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div className="p-4 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC] text-center space-y-1">
+              <span className="text-[10px] font-mono text-[#6B726C] uppercase font-medium">Final Score</span>
+              <div className="text-2xl font-bold font-mono text-[#173D35]">{session.totalScore}%</div>
+              <p className="text-[11px] text-[#6B726C]">{session.totalScore >= 75 ? 'Strong Candidate' : 'Developing'}</p>
             </div>
-            <div className="p-4 rounded-xl surface-card border border-border text-center space-y-1">
-              <span className="text-[11px] text-muted-foreground uppercase font-medium">Difficulty Level</span>
-              <div className="text-2xl font-bold capitalize text-foreground">{session.difficulty}</div>
-              <p className="text-[11px] text-muted-foreground">{session.questions.length} Questions Answered</p>
+
+            <div className="p-4 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC] text-center space-y-1">
+              <span className="text-[10px] font-mono text-[#6B726C] uppercase font-medium">Questions</span>
+              <div className="text-2xl font-bold font-mono text-[#20231F]">{session.questions.length}</div>
+              <p className="text-[11px] text-[#6B726C]">All answered</p>
             </div>
-            <div className="p-4 rounded-xl surface-card border border-border text-center space-y-1">
-              <span className="text-[11px] text-muted-foreground uppercase font-medium">XP Earned</span>
-              <div className="text-2xl font-bold font-mono text-amber-500">+80 XP</div>
-              <p className="text-[11px] text-muted-foreground">Added to Profile</p>
+
+            <div className="p-4 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC] text-center space-y-1">
+              <span className="text-[10px] font-mono text-[#6B726C] uppercase font-medium">Difficulty</span>
+              <div className="text-2xl font-bold font-mono text-[#20231F] capitalize">{session.difficulty}</div>
+              <p className="text-[11px] text-[#6B726C]">{session.role}</p>
+            </div>
+
+            <div className="p-4 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC] text-center space-y-1">
+              <span className="text-[10px] font-mono text-[#6B726C] uppercase font-medium">XP Earned</span>
+              <div className="text-2xl font-bold font-mono text-[#173D35]">+80 XP</div>
+              <p className="text-[11px] text-[#6B726C]">Persisted in Supabase</p>
             </div>
           </div>
 
           {/* Breakdown per question */}
           <div className="space-y-4">
-            <h3 className="text-sm font-semibold tracking-tight text-foreground">Question-by-Question Evaluation Breakdown</h3>
+            <h3 className="text-sm font-serif text-[#20231F]">Question-by-Question Evaluation Breakdown</h3>
             <div className="space-y-3">
               {session.questions.map((q, idx) => (
-                <div key={q.id} className="p-4 rounded-xl surface-card border border-border/70 space-y-2">
+                <div key={q.id} className="p-4 rounded-sm bg-white border border-[#E5E3DC] space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-primary">Q{idx + 1}: {q.category}</span>
-                    <span className="font-mono font-bold text-foreground">{session.scores[idx]}% Score</span>
+                    <span className="font-mono text-[#173D35] font-semibold">Q{idx + 1}: {q.category}</span>
+                    <span className="font-mono font-bold text-[#20231F]">{session.scores[idx]}% Score</span>
                   </div>
-                  <p className="text-xs text-foreground font-medium">{q.text}</p>
-                  <p className="text-xs text-muted-foreground bg-muted/40 p-2.5 rounded-lg border border-border/50">
+                  <p className="text-xs text-[#20231F] font-medium">{q.text}</p>
+                  <p className="text-xs text-[#6B726C] bg-[#F7F5F0] p-2.5 rounded-sm border border-[#E5E3DC]">
                     {session.feedbacks[idx] || 'Answer recorded.'}
                   </p>
                 </div>
@@ -623,18 +697,18 @@ export default function InterviewSimulator() {
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-border">
+          <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-[#E5E3DC]">
             <button
               type="button"
               onClick={restartInterview}
-              className="flex-1 py-2.5 rounded-lg bg-primary text-primary-foreground font-semibold text-xs hover:bg-primary/95 flex items-center justify-center gap-2 transition-colors"
+              className="flex-1 py-2.5 rounded-sm bg-[#173D35] text-white font-medium text-xs hover:bg-[#0F2923] flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs"
             >
               <RotateCcw className="w-4 h-4" /> Start Another Interview
             </button>
             <button
               type="button"
               onClick={() => setPhase('history')}
-              className="px-5 py-2.5 rounded-lg border border-border bg-card hover:bg-muted text-foreground font-semibold text-xs transition-colors"
+              className="px-5 py-2.5 rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] hover:bg-white text-[#20231F] font-mono text-xs transition-colors cursor-pointer"
             >
               View All History
             </button>
@@ -644,13 +718,13 @@ export default function InterviewSimulator() {
 
       {/* PHASE 4: PAST HISTORY VIEW */}
       {phase === 'history' && (
-        <div className="surface-card rounded-2xl p-6 sm:p-8 border border-border space-y-6">
+        <div className="bg-white rounded-md p-6 sm:p-8 border border-[#E5E3DC] space-y-6 shadow-xs">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold tracking-tight text-foreground">Completed Interview Sessions ({pastInterviews.length})</h2>
+            <h2 className="text-base font-serif text-[#20231F]">Completed Interview Sessions ({pastInterviews.length})</h2>
             <button
               type="button"
               onClick={() => setPhase('setup')}
-              className="text-xs text-primary font-semibold hover:underline"
+              className="text-xs font-mono text-[#173D35] hover:underline cursor-pointer"
             >
               + Start New Simulation
             </button>
@@ -658,48 +732,79 @@ export default function InterviewSimulator() {
 
           {loadingHistory ? (
             <div className="flex justify-center py-12">
-              <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+              <div className="w-6 h-6 border-2 border-[#173D35] border-t-transparent rounded-full animate-spin" />
             </div>
           ) : pastInterviews.length === 0 ? (
-            <div className="py-12 text-center text-muted-foreground space-y-2">
-              <History className="w-8 h-8 text-primary/40 mx-auto" />
-              <p className="text-sm">No completed interview sessions recorded yet.</p>
+            <div className="py-12 text-center text-[#6B726C] space-y-2">
+              <History className="w-8 h-8 text-[#173D35]/40 mx-auto" />
+              <p className="text-xs">No completed interview sessions recorded yet.</p>
               <button
                 type="button"
                 onClick={() => setPhase('setup')}
-                className="text-xs text-primary font-bold hover:underline"
+                className="text-xs font-mono text-[#173D35] font-semibold hover:underline cursor-pointer"
               >
                 Take your first interview round →
               </button>
             </div>
           ) : (
-            <div className="grid gap-4">
-              {pastInterviews.map((item) => (
-                <div
-                  key={item.id}
-                  className="p-5 rounded-2xl bg-card border border-border space-y-3 hover:border-primary/40 transition-colors"
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <h3 className="font-bold text-foreground text-sm">{item.role}</h3>
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
-                        <span className="capitalize">{item.difficulty} Level</span>
-                        <span>•</span>
-                        <span>{new Date(item.created_at || '').toLocaleDateString()}</span>
+            <div className="grid gap-3">
+              {pastInterviews.map((item) => {
+                const isExpanded = expandedInterviewId === item.id;
+                return (
+                  <div
+                    key={item.id}
+                    className="p-5 rounded-sm bg-white border border-[#E5E3DC] space-y-3 hover:border-[#173D35] transition-colors"
+                  >
+                    <div className="flex items-start justify-between cursor-pointer" onClick={() => setExpandedInterviewId(isExpanded ? null : item.id)}>
+                      <div>
+                        <h3 className="font-serif text-[#20231F] text-base">{item.role}</h3>
+                        <div className="flex items-center gap-2 text-xs text-[#6B726C] mt-0.5 font-mono">
+                          <span className="capitalize">{item.difficulty} Level</span>
+                          <span>•</span>
+                          <span>{new Date(item.created_at || '').toLocaleDateString()}</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span className="text-base font-mono font-bold text-[#173D35] px-2.5 py-0.5 rounded-sm bg-[#DCE7D9] border border-[#173D35]/15">
+                          {item.score}%
+                        </span>
+                        {isExpanded ? <ChevronUp className="w-4 h-4 text-[#6B726C]" /> : <ChevronDown className="w-4 h-4 text-[#6B726C]" />}
                       </div>
                     </div>
-                    <span className="text-lg font-extrabold text-emerald-500 px-3 py-1 rounded-xl bg-emerald-500/10">
-                      {item.score}%
-                    </span>
-                  </div>
 
-                  {item.summary && (
-                    <p className="text-xs text-muted-foreground line-clamp-2 italic">
-                      "{item.summary.slice(0, 160)}..."
-                    </p>
-                  )}
-                </div>
-              ))}
+                    {item.summary && (
+                      <p className="text-xs text-[#6B726C] italic line-clamp-2">
+                        "{item.summary}"
+                      </p>
+                    )}
+
+                    {isExpanded && Array.isArray(item.questions) && item.questions.length > 0 && (
+                      <div className="pt-3 border-t border-[#E5E3DC] space-y-3">
+                        <span className="text-[11px] font-mono text-[#6B726C] uppercase tracking-wider block">Question & Answer Review:</span>
+                        {item.questions.map((q: unknown, qIdx: number) => {
+                          const questionText = typeof q === 'object' && q !== null && 'text' in q ? String((q as { text?: unknown }).text || '') : String(q);
+                          const feedbackText = item.feedbacks && item.feedbacks[qIdx] ? String(item.feedbacks[qIdx]) : null;
+                          return (
+                            <div key={qIdx} className="p-3.5 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC] space-y-1.5 text-xs">
+                              <span className="font-mono text-[#173D35] font-semibold block">Q{qIdx + 1}: {questionText}</span>
+                              <div className="text-[#20231F]">
+                                <span className="font-mono text-[#6B726C]">Answer: </span>
+                                <span>{String(item.answers?.[qIdx] || 'No answer recorded')}</span>
+                              </div>
+                              {feedbackText ? (
+                                <div className="text-[#6B726C] pt-1 border-t border-[#E5E3DC]">
+                                  <span className="font-mono">Feedback: </span>
+                                  <span>{feedbackText}</span>
+                                </div>
+                              ) : null}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

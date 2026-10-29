@@ -3,16 +3,20 @@ import nodemailer from 'nodemailer';
 const smtpHost = process.env.SMTP_HOST;
 const smtpPort = Number(process.env.SMTP_PORT || '587');
 const smtpUser = process.env.SMTP_USER;
-const smtpPass = process.env.SMTP_PASSWORD;
+const smtpPass = process.env.SMTP_PASSWORD || process.env.SMTP_PASS;
 const smtpFrom = process.env.SMTP_FROM || process.env.SMTP_USER;
 const appName = process.env.APP_NAME || 'CareerBoost';
 
 let transporter;
 
+export function isSmtpConfigured() {
+  return Boolean(smtpHost && smtpUser && smtpPass && smtpFrom);
+}
+
 function getTransporter() {
   if (transporter) return transporter;
 
-  if (!smtpHost || !smtpUser || !smtpPass || !smtpFrom) {
+  if (!isSmtpConfigured()) {
     throw new Error('SMTP is not configured. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, and SMTP_FROM.');
   }
 

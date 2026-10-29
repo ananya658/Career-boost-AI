@@ -4,13 +4,9 @@ import {
   FileText,
   Mic,
   Crosshair,
-  Sparkles,
   CheckCircle2,
   AlertTriangle,
-  Play,
-  RotateCcw,
   Clock,
-  Layers,
   ArrowRight
 } from 'lucide-react';
 import { Link } from 'react-router-dom';

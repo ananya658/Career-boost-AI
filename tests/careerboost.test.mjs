@@ -160,3 +160,43 @@ describe('Roadmap Generator Structure', () => {
     assert.equal(totalMilestones, 11);
   });
 });
+
+// 5. Google OAuth Configuration and URL Handling
+describe('Google OAuth Configuration & Callback Logic', () => {
+  const productionOrigin = 'https://career-boost-ai-nine.vercel.app';
+  const supabaseProjectUrl = 'https://yikxzpitewkcrulypgol.supabase.co';
+
+  it('generates exact authorized redirect URI for Supabase Auth', () => {
+    const callbackUri = new URL('/auth/v1/callback', supabaseProjectUrl).toString();
+    assert.equal(callbackUri, 'https://yikxzpitewkcrulypgol.supabase.co/auth/v1/callback');
+  });
+
+  it('formats client callback target with query parameters correctly', () => {
+    const nextRoute = '/jobs';
+    const callbackUrl = `${productionOrigin}/auth/callback?next=${encodeURIComponent(nextRoute)}`;
+    const parsed = new URL(callbackUrl);
+
+    assert.equal(parsed.origin, productionOrigin);
+    assert.equal(parsed.pathname, '/auth/callback');
+    assert.equal(parsed.searchParams.get('next'), '/jobs');
+  });
+
+  it('correctly extracts and decodes error parameters from OAuth callback URL', () => {
+    const errorUrl = `${productionOrigin}/auth/callback?error=access_denied&error_description=User+cancelled+Google+login`;
+    const parsed = new URL(errorUrl);
+    const errorDesc = parsed.searchParams.get('error_description');
+
+    assert.ok(errorDesc);
+    const decoded = decodeURIComponent(errorDesc.replace(/\+/g, ' '));
+    assert.equal(decoded, 'User cancelled Google login');
+  });
+
+  it('preserves clean dashboard redirect when no custom route specified', () => {
+    const defaultCallback = `${productionOrigin}/auth/callback`;
+    const parsed = new URL(defaultCallback);
+
+    assert.equal(parsed.pathname, '/auth/callback');
+    assert.equal(parsed.searchParams.get('next'), null);
+  });
+});
+

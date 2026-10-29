@@ -4,6 +4,7 @@ export interface VerifiedResource {
   name: string;
   url: string;
   type: 'docs' | 'tutorial' | 'guide';
+  title?: string;
 }
 
 export interface RoadmapStep {
@@ -15,6 +16,7 @@ export interface RoadmapStep {
   completed: boolean;
   relatedSkill?: string;
   projectIdea?: string;
+  estimatedHours?: number;
   resources: VerifiedResource[];
 }
 

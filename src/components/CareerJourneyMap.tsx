@@ -6,9 +6,7 @@ import {
   Mic,
   Crosshair,
   Award,
-  ArrowRight,
-  CheckCircle2,
-  Sparkles
+  CheckCircle2
 } from 'lucide-react';
 
 interface StageNode {
@@ -141,7 +139,7 @@ export default function CareerJourneyMap() {
 
       {/* Pipeline Stepper Nodes */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 relative">
-        {JOURNEY_STAGES.map((stage, idx) => {
+        {JOURNEY_STAGES.map((stage) => {
           const Icon = stage.icon;
           const isActive = stage.id === activeStageId;
           const isFinished = stage.status === 'completed';

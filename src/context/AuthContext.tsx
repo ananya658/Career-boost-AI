@@ -10,7 +10,7 @@ type AuthContextType = {
   isConfigured: boolean;
   signOut: () => Promise<void>;
   signInWithDemo: (email?: string, name?: string) => void;
-  signInWithGoogle: () => Promise<{ error: Error | null }>;
+  signInWithGoogle: (redirectTo?: string) => Promise<{ error: Error | null }>;
 };
 
 const AuthContext = createContext<AuthContextType>({
@@ -41,22 +41,50 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     }
     return null;
   });
-  const [loading, setLoading] = useState(() => isSupabaseConfigured);
+  const [loading, setLoading] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const search = window.location.search;
+      const hash = window.location.hash;
+      const hasAuthParams =
+        search.includes('code=') ||
+        search.includes('error=') ||
+        hash.includes('access_token=') ||
+        hash.includes('error=');
+      if (hasAuthParams) return true;
+    }
+    return isSupabaseConfigured;
+  });
 
   useEffect(() => {
     if (isSupabaseConfigured) {
+      let isMounted = true;
+      const search = typeof window !== 'undefined' ? window.location.search : '';
+      const hash = typeof window !== 'undefined' ? window.location.hash : '';
+      const hasAuthParams =
+        search.includes('code=') ||
+        search.includes('error=') ||
+        hash.includes('access_token=') ||
+        hash.includes('error=');
+
       supabase.auth.getSession().then(({ data: { session } }) => {
+        if (!isMounted) return;
         if (session) {
           setSession(session);
           setUser(session.user);
           localStorage.removeItem(DEMO_STORAGE_KEY);
+          setLoading(false);
+        } else if (!hasAuthParams) {
+          setLoading(false);
         }
-        setLoading(false);
       }).catch(() => {
-        setLoading(false);
+        if (!isMounted) return;
+        if (!hasAuthParams) {
+          setLoading(false);
+        }
       });
 
       const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (!isMounted) return;
         if (session) {
           setSession(session);
           setUser(session.user);
@@ -68,7 +96,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         setLoading(false);
       });
 
-      return () => subscription.unsubscribe();
+      let timeoutId: ReturnType<typeof setTimeout> | null = null;
+      if (hasAuthParams) {
+        timeoutId = setTimeout(() => {
+          if (isMounted) setLoading(false);
+        }, 7000);
+      }
+
+      return () => {
+        isMounted = false;
+        subscription.unsubscribe();
+        if (timeoutId) clearTimeout(timeoutId);
+      };
     }
   }, []);
 
@@ -102,19 +141,24 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setSession(null);
   };
 
-  const signInWithGoogle = async () => {
+  const signInWithGoogle = async (customRedirect?: string) => {
     if (!isSupabaseConfigured) {
       return {
         error: new Error(
-          'Supabase is not yet connected to a Google OAuth Client ID. Configure Supabase Auth in your dashboard.'
+          'Supabase is not configured. Please verify VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.'
         ),
       };
     }
     try {
+      const targetRedirect = customRedirect || `${window.location.origin}/auth/callback`;
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/dashboard`,
+          redirectTo: targetRedirect,
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'select_account',
+          },
         },
       });
       return { error };

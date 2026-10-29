@@ -1,8 +1,8 @@
 -- ==============================================================================
 -- CareerBoost AI — Supabase Database Schema
--- Version: 2.0.0
+-- Version: 3.0.0
 -- Complete production schema with Row Level Security (RLS) policies,
--- indexed foreign keys, and stored procedure for gamification XP.
+-- indexed foreign keys, Realtime subscriptions, and stored procedures.
 -- ==============================================================================
 
 -- 1. Profiles Table
@@ -89,7 +89,21 @@ CREATE TABLE IF NOT EXISTS saved_jobs (
   UNIQUE(user_id, job_id)
 );
 
--- 7. Career Roadmaps Table
+-- 7. Job Match Results Table (Custom Analyses)
+CREATE TABLE IF NOT EXISTS job_matches (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  job_title TEXT NOT NULL,
+  company TEXT DEFAULT '',
+  match_percentage INTEGER DEFAULT 0,
+  matching_skills TEXT[] DEFAULT '{}',
+  missing_skills TEXT[] DEFAULT '{}',
+  recommendations TEXT[] DEFAULT '{}',
+  job_description TEXT DEFAULT '',
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- 8. Career Roadmaps Table
 CREATE TABLE IF NOT EXISTS roadmaps (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -103,7 +117,7 @@ CREATE TABLE IF NOT EXISTS roadmaps (
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- 8. Portfolios Table
+-- 9. Portfolios Table
 CREATE TABLE IF NOT EXISTS portfolios (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE UNIQUE,
@@ -122,13 +136,23 @@ CREATE TABLE IF NOT EXISTS portfolios (
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- 9. Progress Tracking Table
+-- 10. Progress Tracking Table
 CREATE TABLE IF NOT EXISTS progress (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE UNIQUE,
   completed_skills TEXT[] DEFAULT '{}',
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- 11. User Activity History Table
+CREATE TABLE IF NOT EXISTS user_activities (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  details JSONB DEFAULT '{}',
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
 -- ==============================================================================
@@ -140,59 +164,111 @@ ALTER TABLE resumes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE interviews ENABLE ROW LEVEL SECURITY;
 ALTER TABLE jobs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE saved_jobs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE job_matches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE roadmaps ENABLE ROW LEVEL SECURITY;
 ALTER TABLE portfolios ENABLE ROW LEVEL SECURITY;
 ALTER TABLE progress ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_activities ENABLE ROW LEVEL SECURITY;
 
--- Profiles: Own user only
+DO $$
+BEGIN
+  DROP POLICY IF EXISTS "Users can view own profile" ON profiles;
+  DROP POLICY IF EXISTS "Users can update own profile" ON profiles;
+  DROP POLICY IF EXISTS "Users can insert own profile" ON profiles;
+  DROP POLICY IF EXISTS "Users can delete own profile" ON profiles;
+
+  DROP POLICY IF EXISTS "Users can view own stats" ON user_stats;
+  DROP POLICY IF EXISTS "Users can update own stats" ON user_stats;
+  DROP POLICY IF EXISTS "Users can insert own stats" ON user_stats;
+
+  DROP POLICY IF EXISTS "Users can view own resumes" ON resumes;
+  DROP POLICY IF EXISTS "Users can insert own resumes" ON resumes;
+  DROP POLICY IF EXISTS "Users can update own resumes" ON resumes;
+  DROP POLICY IF EXISTS "Users can delete own resumes" ON resumes;
+
+  DROP POLICY IF EXISTS "Users can view own interviews" ON interviews;
+  DROP POLICY IF EXISTS "Users can insert own interviews" ON interviews;
+  DROP POLICY IF EXISTS "Users can update own interviews" ON interviews;
+  DROP POLICY IF EXISTS "Users can delete own interviews" ON interviews;
+
+  DROP POLICY IF EXISTS "Anyone can view jobs" ON jobs;
+
+  DROP POLICY IF EXISTS "Users can view own saved jobs" ON saved_jobs;
+  DROP POLICY IF EXISTS "Users can insert own saved jobs" ON saved_jobs;
+  DROP POLICY IF EXISTS "Users can delete own saved jobs" ON saved_jobs;
+
+  DROP POLICY IF EXISTS "Users can view own job matches" ON job_matches;
+  DROP POLICY IF EXISTS "Users can insert own job matches" ON job_matches;
+  DROP POLICY IF EXISTS "Users can delete own job matches" ON job_matches;
+
+  DROP POLICY IF EXISTS "Users can view own roadmaps" ON roadmaps;
+  DROP POLICY IF EXISTS "Users can insert own roadmaps" ON roadmaps;
+  DROP POLICY IF EXISTS "Users can update own roadmaps" ON roadmaps;
+  DROP POLICY IF EXISTS "Users can delete own roadmaps" ON roadmaps;
+
+  DROP POLICY IF EXISTS "Users can view own portfolio" ON portfolios;
+  DROP POLICY IF EXISTS "Users can insert own portfolio" ON portfolios;
+  DROP POLICY IF EXISTS "Users can update own portfolio" ON portfolios;
+  DROP POLICY IF EXISTS "Users can delete own portfolio" ON portfolios;
+  DROP POLICY IF EXISTS "Public can view published portfolios" ON portfolios;
+
+  DROP POLICY IF EXISTS "Users can view own progress" ON progress;
+  DROP POLICY IF EXISTS "Users can update own progress" ON progress;
+  DROP POLICY IF EXISTS "Users can insert own progress" ON progress;
+
+  DROP POLICY IF EXISTS "Users can view own activities" ON user_activities;
+  DROP POLICY IF EXISTS "Users can insert own activities" ON user_activities;
+END $$;
+
 CREATE POLICY "Users can view own profile" ON profiles FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can update own profile" ON profiles FOR UPDATE USING (auth.uid() = user_id);
 CREATE POLICY "Users can insert own profile" ON profiles FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can delete own profile" ON profiles FOR DELETE USING (auth.uid() = user_id);
 
--- User Stats: Own user only
 CREATE POLICY "Users can view own stats" ON user_stats FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can update own stats" ON user_stats FOR UPDATE USING (auth.uid() = user_id);
 CREATE POLICY "Users can insert own stats" ON user_stats FOR INSERT WITH CHECK (auth.uid() = user_id);
 
--- Resumes: Own user only
 CREATE POLICY "Users can view own resumes" ON resumes FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can insert own resumes" ON resumes FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own resumes" ON resumes FOR UPDATE USING (auth.uid() = user_id);
 CREATE POLICY "Users can delete own resumes" ON resumes FOR DELETE USING (auth.uid() = user_id);
 
--- Interviews: Own user only
 CREATE POLICY "Users can view own interviews" ON interviews FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can insert own interviews" ON interviews FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can update own interviews" ON interviews FOR UPDATE USING (auth.uid() = user_id);
 CREATE POLICY "Users can delete own interviews" ON interviews FOR DELETE USING (auth.uid() = user_id);
 
--- Jobs: Public read access
 CREATE POLICY "Anyone can view jobs" ON jobs FOR SELECT USING (true);
 
--- Saved Jobs: Own user only
 CREATE POLICY "Users can view own saved jobs" ON saved_jobs FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can insert own saved jobs" ON saved_jobs FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can delete own saved jobs" ON saved_jobs FOR DELETE USING (auth.uid() = user_id);
 
--- Roadmaps: Own user only
+CREATE POLICY "Users can view own job matches" ON job_matches FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own job matches" ON job_matches FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can delete own job matches" ON job_matches FOR DELETE USING (auth.uid() = user_id);
+
 CREATE POLICY "Users can view own roadmaps" ON roadmaps FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can insert own roadmaps" ON roadmaps FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can update own roadmaps" ON roadmaps FOR UPDATE USING (auth.uid() = user_id);
 CREATE POLICY "Users can delete own roadmaps" ON roadmaps FOR DELETE USING (auth.uid() = user_id);
 
--- Portfolios: Own user CRUD + Public view of published portfolios
 CREATE POLICY "Users can view own portfolio" ON portfolios FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can insert own portfolio" ON portfolios FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can update own portfolio" ON portfolios FOR UPDATE USING (auth.uid() = user_id);
 CREATE POLICY "Users can delete own portfolio" ON portfolios FOR DELETE USING (auth.uid() = user_id);
 CREATE POLICY "Public can view published portfolios" ON portfolios FOR SELECT USING (published = true);
 
--- Progress: Own user only
 CREATE POLICY "Users can view own progress" ON progress FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can update own progress" ON progress FOR UPDATE USING (auth.uid() = user_id);
 CREATE POLICY "Users can insert own progress" ON progress FOR INSERT WITH CHECK (auth.uid() = user_id);
 
+CREATE POLICY "Users can view own activities" ON user_activities FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can insert own activities" ON user_activities FOR INSERT WITH CHECK (auth.uid() = user_id);
+
 -- ==============================================================================
--- Stored Procedures & Gamification Trigger
+-- Stored Procedures & User Bootstrap Trigger
 -- ==============================================================================
 CREATE OR REPLACE FUNCTION increment_xp(user_id UUID, amount INT)
 RETURNS VOID AS $$
@@ -206,6 +282,42 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO public.profiles (user_id, full_name, target_role)
+  VALUES (
+    NEW.id,
+    COALESCE(NEW.raw_user_meta_data->>'full_name', NEW.raw_user_meta_data->>'name', split_part(NEW.email, '@', 1)),
+    'Full Stack Developer'
+  )
+  ON CONFLICT (user_id) DO NOTHING;
+
+  INSERT INTO public.user_stats (user_id, xp, level)
+  VALUES (NEW.id, 50, 1)
+  ON CONFLICT (user_id) DO NOTHING;
+
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+CREATE TRIGGER on_auth_user_created
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE PROCEDURE public.handle_new_user();
+
+-- ==============================================================================
+-- Realtime Subscriptions Configuration
+-- ==============================================================================
+DO $$
+BEGIN
+  BEGIN
+    ALTER PUBLICATION supabase_realtime ADD TABLE profiles, user_stats, resumes, interviews, saved_jobs, job_matches, roadmaps, portfolios, progress, user_activities;
+  EXCEPTION WHEN duplicate_object THEN
+    NULL;
+  END;
+END $$;
+
 -- ==============================================================================
 -- Indexes for High Performance
 -- ==============================================================================
@@ -214,10 +326,12 @@ CREATE INDEX IF NOT EXISTS idx_user_stats_user_id ON user_stats(user_id);
 CREATE INDEX IF NOT EXISTS idx_resumes_user_id ON resumes(user_id);
 CREATE INDEX IF NOT EXISTS idx_interviews_user_id ON interviews(user_id);
 CREATE INDEX IF NOT EXISTS idx_saved_jobs_user_id ON saved_jobs(user_id);
+CREATE INDEX IF NOT EXISTS idx_job_matches_user_id ON job_matches(user_id);
 CREATE INDEX IF NOT EXISTS idx_roadmaps_user_id ON roadmaps(user_id);
 CREATE INDEX IF NOT EXISTS idx_portfolios_slug ON portfolios(slug);
 CREATE INDEX IF NOT EXISTS idx_portfolios_user_id ON portfolios(user_id);
 CREATE INDEX IF NOT EXISTS idx_progress_user_id ON progress(user_id);
+CREATE INDEX IF NOT EXISTS idx_activities_user_id ON user_activities(user_id);
 CREATE INDEX IF NOT EXISTS idx_jobs_title ON jobs(title);
 CREATE INDEX IF NOT EXISTS idx_jobs_required_skills ON jobs USING GIN(required_skills);
 
