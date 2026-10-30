@@ -1,29 +1,25 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
-  Briefcase,
   FileText,
   Mic,
+  Crosshair,
   Compass,
   Globe,
   ArrowRight,
-  CheckCircle2,
-  ChevronRight,
-  Play,
-  Crosshair,
   Menu,
-  X
+  X,
+  Play,
+  CheckCircle2,
+  Sparkles
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import HeroTrajectoryVisual from '../components/HeroTrajectoryVisual';
-import InteractiveAtsTransformer from '../components/InteractiveAtsTransformer';
-import InteractiveInterviewProof from '../components/InteractiveInterviewProof';
 
 export default function Landing() {
   const { user, signInWithDemo } = useAuth();
   const navigate = useNavigate();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [activeStepTrack, setActiveStepTrack] = useState<'technical' | 'product' | 'ai'>('technical');
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -49,561 +45,574 @@ export default function Landing() {
     navigate('/dashboard');
   };
 
-  const scrollToSection = (id: string) => {
-    setMobileNavOpen(false);
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
+  const tracks = {
+    technical: {
+      label: 'Technical Leadership Track',
+      step1: 'Systems Design, Distributed State',
+      step2: 'SOC-2 Compliance, Multi-Region Scale',
+      step3: 'Architecture Simulator · 3 Scenarios',
+      step4: 'Staff Product Architect',
+    },
+    product: {
+      label: 'AI Systems Engineering Track',
+      step1: 'Python, TypeScript, LLM Orchestration',
+      step2: 'Vector Databases, Guardrails, Latency',
+      step3: 'Agentic Pipeline Benchmark · 94% Target',
+      step4: 'Principal AI Platform Engineer',
+    },
+    ai: {
+      label: 'Full Stack Executive Track',
+      step1: 'React, Node.js, Cloud Infrastructure',
+      step2: 'Team Scaling, Tech Strategy, Budgets',
+      step3: 'Executive STAR Interview · 4 Rounds',
+      step4: 'VP / Head of Engineering',
+    },
   };
 
+  const currentTrackData = tracks[activeStepTrack];
+
   return (
-    <div className="min-h-screen bg-[#F7F5F0] text-[#20231F] flex flex-col selection:bg-[#DCE7D9] selection:text-[#173D35]">
-      {/* 1. Architectural Header */}
-      <header className="sticky top-0 z-50 border-b border-[#E5E3DC] bg-[#F7F5F0]/90 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-sm bg-[#173D35] flex items-center justify-center text-white">
-              <span className="font-serif font-bold text-sm tracking-tighter">CB</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="font-serif text-lg tracking-tight text-[#173D35] font-normal">
-                CareerBoost <span className="font-sans text-xs tracking-normal font-semibold text-[#6B726C]">AI</span>
-              </span>
-              <span className="font-mono text-[10px] px-2 py-0.5 rounded-sm bg-[#DCE7D9] text-[#173D35] border border-[#173D35]/15 font-semibold">
-                EDITION 2026
-              </span>
-            </div>
+    <div className="bg-surface font-body-md text-on-surface min-h-screen flex flex-col selection:bg-secondary-container selection:text-primary">
+      {/* 1. Header (Stitch Specification) */}
+      <header className="fixed top-0 left-0 right-0 z-50 bg-surface/90 backdrop-blur-md border-b border-outline-variant/30">
+        <div className="h-16 max-w-7xl mx-auto px-margin-mobile lg:px-margin flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-1.5 focus:outline-none">
+            <span className="font-headline-sm text-headline-sm text-primary tracking-tight font-serif">
+              CareerBoost AI
+            </span>
+            <span className="w-1.5 h-1.5 rounded-full bg-primary-container mt-1.5" />
           </Link>
 
-          {/* Desktop Nav Links */}
-          <nav className="hidden md:flex items-center gap-8 text-xs font-mono uppercase tracking-wider text-[#6B726C]">
-            <button
-              type="button"
-              onClick={() => scrollToSection('telemetry')}
-              className="hover:text-[#173D35] transition-colors cursor-pointer"
-            >
-              Trajectory
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('ats-engine')}
-              className="hover:text-[#173D35] transition-colors cursor-pointer"
-            >
-              ATS Benchmark
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('mock-simulator')}
-              className="hover:text-[#173D35] transition-colors cursor-pointer"
-            >
-              STAR Engine
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('suite')}
-              className="hover:text-[#173D35] transition-colors cursor-pointer"
-            >
-              Instruments
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('methodology')}
-              className="hover:text-[#173D35] transition-colors cursor-pointer"
-            >
-              Methodology
-            </button>
-          </nav>
-
-          {/* Action CTAs */}
-          <div className="hidden sm:flex items-center gap-3">
-            {user ? (
-              <Link
-                to="/dashboard"
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-[#173D35] text-white font-medium text-xs hover:bg-[#0F2923] transition-all shadow-xs"
+          <div className="hidden md:flex items-center gap-space-lg">
+            <nav className="flex items-center gap-space-md">
+              <a
+                href="#features-index"
+                className="transition-colors text-primary font-semibold text-sm hover:text-primary-container"
               >
-                Go to Dashboard
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={handleDemoLaunch}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm text-xs font-mono text-[#6B726C] hover:text-[#173D35] hover:bg-white border border-transparent hover:border-[#E5E3DC] transition-all cursor-pointer"
-                  title="Launch with pre-seeded developer profile"
+                Features
+              </a>
+              <a
+                href="#methodology"
+                className="font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors"
+              >
+                Methodology
+              </a>
+              {user ? (
+                <Link
+                  to="/dashboard"
+                  className="font-label-md text-label-md text-primary font-medium hover:underline"
                 >
-                  <Play className="w-3 h-3 text-[#173D35] fill-[#173D35]" />
-                  Instant Sandbox
-                </button>
+                  Workspace
+                </Link>
+              ) : (
                 <Link
                   to="/auth"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-sm border border-[#E5E3DC] text-xs font-medium text-[#20231F] bg-white hover:bg-[#F7F5F0] transition-colors"
+                  className="font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors"
                 >
-                  Sign In
+                  Sign in
                 </Link>
-                <Link
-                  to="/auth?mode=signup"
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-sm bg-[#173D35] text-white text-xs font-semibold hover:bg-[#0F2923] transition-all shadow-xs"
-                >
-                  Get Started
-                </Link>
-              </>
-            )}
+              )}
+            </nav>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleDemoLaunch}
+                className="text-xs font-medium px-3 py-1.5 rounded-md border border-outline-variant/50 hover:bg-surface-container-low transition-colors text-on-surface flex items-center gap-1.5 cursor-pointer"
+                title="Instant interactive demo without credentials"
+              >
+                <Play className="w-3 h-3 text-tertiary-container fill-tertiary-container" />
+                <span>Instant Demo</span>
+              </button>
+
+              <Link
+                to={user ? '/dashboard' : '/auth?mode=signup'}
+                className="bg-primary-container text-on-primary font-label-md text-label-md px-space-md py-space-sm rounded-lg hover:bg-primary transition-colors inline-flex items-center justify-center shadow-xs"
+              >
+                {user ? 'Open Studio' : 'Get Started'}
+              </Link>
+            </div>
           </div>
 
-          {/* Mobile Menu Trigger */}
+          {/* Mobile Menu Button */}
           <button
             type="button"
             onClick={() => setMobileNavOpen(!mobileNavOpen)}
-            className="md:hidden p-2 rounded-sm text-[#20231F] hover:bg-white border border-transparent hover:border-[#E5E3DC]"
-            aria-label="Toggle Navigation Menu"
+            className="md:hidden p-2 rounded-lg text-on-surface-variant hover:bg-surface-container transition-colors"
+            aria-label="Toggle navigation"
           >
             {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
         </div>
 
-        {/* Mobile Navigation Dropdown */}
+        {/* Mobile Dropdown Nav */}
         {mobileNavOpen && (
-          <div className="md:hidden border-b border-[#E5E3DC] bg-[#F7F5F0] p-4 space-y-3">
-            <nav className="flex flex-col space-y-2 text-xs font-mono uppercase tracking-wider text-[#6B726C]">
+          <div className="md:hidden border-b border-outline-variant/30 bg-surface px-4 py-4 space-y-3">
+            <a
+              href="#features-index"
+              onClick={() => setMobileNavOpen(false)}
+              className="block font-label-md text-primary py-1.5"
+            >
+              Features
+            </a>
+            <a
+              href="#methodology"
+              onClick={() => setMobileNavOpen(false)}
+              className="block font-label-md text-on-surface-variant py-1.5"
+            >
+              Methodology
+            </a>
+            {user ? (
+              <Link
+                to="/dashboard"
+                onClick={() => setMobileNavOpen(false)}
+                className="block font-label-md text-primary font-semibold py-1.5"
+              >
+                Go to Workspace →
+              </Link>
+            ) : (
+              <Link
+                to="/auth"
+                onClick={() => setMobileNavOpen(false)}
+                className="block font-label-md text-on-surface-variant py-1.5"
+              >
+                Sign in
+              </Link>
+            )}
+            <div className="pt-2 flex flex-col gap-2">
               <button
                 type="button"
-                onClick={() => scrollToSection('telemetry')}
-                className="text-left py-1.5 hover:text-[#173D35]"
+                onClick={() => {
+                  setMobileNavOpen(false);
+                  handleDemoLaunch();
+                }}
+                className="w-full text-center py-2.5 rounded-lg border border-outline-variant text-xs font-medium text-on-surface"
               >
-                Trajectory
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection('ats-engine')}
-                className="text-left py-1.5 hover:text-[#173D35]"
-              >
-                ATS Benchmark
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection('mock-simulator')}
-                className="text-left py-1.5 hover:text-[#173D35]"
-              >
-                STAR Engine
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection('suite')}
-                className="text-left py-1.5 hover:text-[#173D35]"
-              >
-                Instruments
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollToSection('methodology')}
-                className="text-left py-1.5 hover:text-[#173D35]"
-              >
-                Methodology
-              </button>
-            </nav>
-            <div className="pt-3 border-t border-[#E5E3DC] flex flex-col gap-2">
-              <button
-                type="button"
-                onClick={handleDemoLaunch}
-                className="w-full py-2.5 rounded-sm border border-[#E5E3DC] bg-white text-xs font-mono font-medium text-[#20231F] flex items-center justify-center gap-2"
-              >
-                <Play className="w-3.5 h-3.5 text-[#173D35] fill-[#173D35]" />
-                Launch Instant Sandbox
+                Launch Instant Demo
               </button>
               <Link
-                to="/auth?mode=signup"
-                className="w-full py-2.5 rounded-sm bg-[#173D35] text-white text-xs font-semibold text-center"
+                to={user ? '/dashboard' : '/auth?mode=signup'}
+                onClick={() => setMobileNavOpen(false)}
+                className="w-full text-center py-2.5 rounded-lg bg-primary-container text-on-primary text-xs font-semibold"
               >
-                Create Account
+                {user ? 'Open Workspace' : 'Get Started Free'}
               </Link>
             </div>
           </div>
         )}
       </header>
 
-      {/* 2. Asymmetric Two-Column Editorial Hero */}
-      <section id="telemetry" className="relative pt-12 sm:pt-20 pb-16 sm:pb-24 border-b border-[#E5E3DC]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-12 gap-10 lg:gap-8 items-center">
-            {/* Left Column: Value Narrative (7 cols) */}
-            <div className="lg:col-span-7 space-y-6">
-              {/* Telemetry Kicker */}
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-sm border border-[#E5E3DC] bg-white text-xs font-mono text-[#6B726C]">
-                <span className="w-2 h-2 rounded-full bg-[#173D35]" />
-                <span>TECHNICAL CAREER PLATFORM</span>
-                <span className="text-[#E5E3DC]">/</span>
-                <span className="text-[#173D35] font-semibold">2026 RECRUITER BENCHMARKS</span>
+      {/* Main Content Area */}
+      <main className="w-full pt-16 bg-surface flex-1">
+        <div className="flex flex-col w-full">
+          {/* Hero Section */}
+          <section className="w-full max-w-7xl mx-auto px-margin-mobile lg:px-margin pt-12 pb-24 md:pt-16 md:pb-28">
+            <div className="max-w-3xl mb-12 lg:mb-16">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-secondary-container/60 border border-secondary/20 mb-6 text-xs text-primary font-medium">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                <span>Editorial Career Intelligence Studio</span>
               </div>
 
-              {/* Headline */}
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-serif text-[#20231F] leading-[1.08]">
-                The disciplined path from code to senior offer.
+              <h1 className="font-display-lg text-display-lg-mobile lg:text-display-lg text-primary tracking-tight mb-6 font-serif leading-tight">
+                Your next career move starts with clarity.
               </h1>
-
-              {/* Supporting Copy */}
-              <p className="text-base sm:text-lg text-[#6B726C] max-w-2xl leading-relaxed">
-                Skip generic advice. Benchmark your resume against real applicant tracking systems, drill timed mock technical rounds evaluated on the STAR framework, and navigate a verified curriculum toward your target compensation.
+              <p className="font-body-lg text-body-lg text-on-surface-variant max-w-2xl leading-relaxed mb-8">
+                Understand your skills, prepare for opportunities, and build a career plan that moves you forward.
               </p>
-
-              {/* Hero Action Row */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
+              <div className="flex flex-wrap items-center gap-4">
                 <Link
                   to={user ? '/dashboard' : '/auth?mode=signup'}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-sm bg-[#173D35] text-white font-medium text-xs hover:bg-[#0F2923] transition-all text-center shadow-xs"
+                  className="inline-flex items-center justify-center bg-primary-container text-on-primary font-label-md text-label-md px-6 py-3 rounded-lg hover:bg-primary transition-colors shadow-sm"
                 >
-                  Build Your Career Plan
-                  <ArrowRight className="w-4 h-4" />
+                  Build My Career Plan
                 </Link>
-
-                <button
-                  type="button"
-                  onClick={handleDemoLaunch}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-sm border border-[#E5E3DC] bg-white text-[#20231F] font-mono text-xs hover:bg-[#F7F5F0] transition-colors text-center cursor-pointer"
+                <a
+                  href="#features-index"
+                  className="inline-flex items-center justify-center bg-surface-container-lowest text-on-surface font-label-md text-label-md px-6 py-3 rounded-lg shadow-sm hover:bg-surface-container-low transition-colors border border-outline-variant/30"
                 >
-                  <Play className="w-3.5 h-3.5 text-[#173D35] fill-[#173D35]" />
-                  Launch Instant Sandbox
-                </button>
-              </div>
-
-              {/* Trust Guarantees */}
-              <div className="pt-4 flex flex-wrap items-center gap-6 text-xs font-mono text-[#6B726C] border-t border-[#E5E3DC]">
-                <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#173D35]" /> Deterministic ATS scan
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#173D35]" /> STAR answer evaluation
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#173D35]" /> Isolated user privacy
-                </span>
+                  Explore Features
+                </a>
               </div>
             </div>
 
-            {/* Right Column: Hero Signature Interactive Visual (5 cols) */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.98 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.1, duration: 0.3 }}
-              className="lg:col-span-5 w-full"
-            >
-              <HeroTrajectoryVisual />
-            </motion.div>
-          </div>
-        </div>
-      </section>
+            {/* Bespoke Career Progression Visual (Stitch Design Specification) */}
+            <div className="w-full bg-surface-container-lowest rounded-xl shadow-sm p-6 sm:p-10 lg:p-12 overflow-x-auto border border-outline-variant/30">
+              <div className="min-w-[760px]">
+                <div className="flex items-center justify-between mb-8 pb-4 border-b border-outline-variant/20">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-primary-container" />
+                    <span className="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-semibold">
+                      Diagnostic Protocol · v2.4
+                    </span>
+                  </div>
 
-      {/* 3. Proof of Method: Interactive ATS Transformer */}
-      <section id="ats-engine" className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 border-b border-[#E5E3DC]">
-        <div className="max-w-2xl space-y-2">
-          <span className="px-2.5 py-1 rounded-sm bg-[#DCE7D9] text-[#173D35] font-mono text-[11px] font-semibold uppercase tracking-wider inline-block">
-            Proof of Method: Diagnostic Engine
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-serif text-[#20231F]">
-            Eliminate resume black holes with measurable keyword calibration.
-          </h2>
-          <p className="text-xs sm:text-sm text-[#6B726C] leading-relaxed">
-            Over 80% of developer applications fail automated applicant tracking algorithms before human inspection. CareerBoost AI pinpoints missing tech keywords, weak passive phrasing, and unquantified achievements.
-          </p>
-        </div>
-
-        <InteractiveAtsTransformer />
-      </section>
-
-      {/* 4. Realistic Mock Interview Simulation */}
-      <section id="mock-simulator" className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8 border-b border-[#E5E3DC]">
-        <div className="max-w-2xl space-y-2">
-          <span className="px-2.5 py-1 rounded-sm bg-[#DCE7D9] text-[#173D35] font-mono text-[11px] font-semibold uppercase tracking-wider inline-block">
-            Pressure-Tested Simulation
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-serif text-[#20231F]">
-            Real interview questions. Evaluated on the STAR framework.
-          </h2>
-          <p className="text-xs sm:text-sm text-[#6B726C] leading-relaxed">
-            Answer technical, architectural, and behavioral prompts under realistic time constraints. Receive concrete feedback across technical depth, structured delivery, and conciseness.
-          </p>
-        </div>
-
-        <InteractiveInterviewProof />
-      </section>
-
-      {/* 5. The 5 Core Capabilities: Asymmetric Editorial Suite */}
-      <section id="suite" className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 border-b border-[#E5E3DC]">
-        <div className="max-w-2xl space-y-2">
-          <span className="px-2.5 py-1 rounded-sm bg-[#DCE7D9] text-[#173D35] font-mono text-[11px] font-semibold uppercase tracking-wider inline-block">
-            Engineering Suite
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-serif text-[#20231F]">
-            Five focused instruments for your career advancement.
-          </h2>
-          <p className="text-xs sm:text-sm text-[#6B726C] leading-relaxed">
-            A cohesive system addressing every stage of the tech hiring pipeline without fragmented tools.
-          </p>
-        </div>
-
-        {/* Varied Asymmetric Layout */}
-        <div className="grid lg:grid-cols-12 gap-5">
-          {/* Item 1: Job Matcher (7 Cols) */}
-          <div className="lg:col-span-7 bg-white rounded-md p-6 sm:p-7 border border-[#E5E3DC] flex flex-col justify-between space-y-6 shadow-xs">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="w-9 h-9 rounded-sm bg-[#DCE7D9] text-[#173D35] flex items-center justify-center font-bold">
-                  <Crosshair className="w-4 h-4" />
+                  {/* Interactive Track Switcher */}
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="font-label-sm text-label-sm text-on-surface-variant font-medium">
+                      Trajectory:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveStepTrack('technical')}
+                      className={`px-2.5 py-1 rounded text-xs transition-colors cursor-pointer ${
+                        activeStepTrack === 'technical'
+                          ? 'bg-secondary-container text-primary font-semibold'
+                          : 'text-on-surface-variant hover:text-on-surface'
+                      }`}
+                    >
+                      Technical
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveStepTrack('product')}
+                      className={`px-2.5 py-1 rounded text-xs transition-colors cursor-pointer ${
+                        activeStepTrack === 'product'
+                          ? 'bg-secondary-container text-primary font-semibold'
+                          : 'text-on-surface-variant hover:text-on-surface'
+                      }`}
+                    >
+                      AI Platform
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveStepTrack('ai')}
+                      className={`px-2.5 py-1 rounded text-xs transition-colors cursor-pointer ${
+                        activeStepTrack === 'ai'
+                          ? 'bg-secondary-container text-primary font-semibold'
+                          : 'text-on-surface-variant hover:text-on-surface'
+                      }`}
+                    >
+                      Engineering VP
+                    </button>
+                  </div>
                 </div>
-                <span className="font-mono text-xs text-[#6B726C]">01 // COMPATIBILITY</span>
-              </div>
 
-              <div>
-                <h3 className="text-lg font-serif text-[#20231F]">
-                  Precision Job & Skill Intersector
-                </h3>
-                <p className="text-xs sm:text-sm text-[#6B726C] leading-relaxed mt-1 max-w-xl">
-                  Evaluates your profile against curated market positions or any custom employer job description, outputting transparent match percentages and a prioritized gap list.
+                {/* Stepped Flow */}
+                <div className="relative grid grid-cols-4 gap-6 items-start">
+                  {/* Step 1 */}
+                  <div className="relative flex flex-col pt-4">
+                    <div className="flex items-center gap-3 mb-3">
+                      <span className="w-3 h-3 rounded-full bg-secondary-container" />
+                      <span className="font-label-sm text-label-sm uppercase tracking-widest text-secondary font-semibold">
+                        Step 01
+                      </span>
+                    </div>
+                    <h2 className="font-headline-sm text-headline-sm text-primary mb-2 font-serif">
+                      Current Skills
+                    </h2>
+                    <div className="p-3 bg-surface-container-low rounded-lg mt-1 border border-outline-variant/20">
+                      <div className="font-label-sm text-label-sm text-on-surface-variant font-medium mb-1">
+                        Baseline Audit
+                      </div>
+                      <p className="font-body-sm text-body-sm text-on-surface leading-snug">
+                        {currentTrackData.step1}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Step 2 */}
+                  <div className="relative flex flex-col pt-4">
+                    <div className="flex items-center gap-3 mb-3">
+                      <span className="w-3 h-3 rounded-full bg-secondary-container" />
+                      <span className="font-label-sm text-label-sm uppercase tracking-widest text-secondary font-semibold">
+                        Step 02
+                      </span>
+                    </div>
+                    <h2 className="font-headline-sm text-headline-sm text-primary mb-2 font-serif">
+                      Skill Gaps
+                    </h2>
+                    <div className="p-3 bg-surface-container-low rounded-lg mt-1 border border-outline-variant/20">
+                      <div className="font-label-sm text-label-sm text-on-surface-variant font-medium mb-1">
+                        Identified
+                      </div>
+                      <p className="font-body-sm text-body-sm text-on-surface leading-snug">
+                        {currentTrackData.step2}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Step 3 (Active Focus) */}
+                  <div className="relative flex flex-col pt-4 bg-surface-container-low/70 rounded-xl p-3 -mt-3 border border-tertiary-container/20">
+                    <div className="flex items-center gap-2 mb-3">
+                      <span className="w-2.5 h-2.5 bg-on-tertiary-container rounded-none rotate-45" />
+                      <span className="font-label-sm text-label-sm uppercase tracking-widest text-on-tertiary-container font-semibold">
+                        Step 03 · Active Focus
+                      </span>
+                    </div>
+                    <h2 className="font-headline-sm text-headline-sm text-primary mb-2 font-serif">
+                      Practice &amp; Projects
+                    </h2>
+                    <div className="p-3 bg-surface-container-lowest rounded-lg shadow-sm border border-outline-variant/30">
+                      <div className="font-label-sm text-label-sm text-on-tertiary-container font-semibold mb-1">
+                        Active Milestone
+                      </div>
+                      <p className="font-body-sm text-body-sm text-on-surface font-medium leading-snug">
+                        {currentTrackData.step3}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Step 4 */}
+                  <div className="relative flex flex-col pt-4">
+                    <div className="flex items-center gap-3 mb-3">
+                      <span className="w-3 h-3 rounded-full bg-secondary-container" />
+                      <span className="font-label-sm text-label-sm uppercase tracking-widest text-secondary font-semibold">
+                        Step 04
+                      </span>
+                    </div>
+                    <h2 className="font-headline-sm text-headline-sm text-primary mb-2 font-serif">
+                      Target Role
+                    </h2>
+                    <div className="p-3 bg-surface-container-low rounded-lg mt-1 border border-outline-variant/20">
+                      <div className="font-label-sm text-label-sm text-primary-container font-medium mb-1">
+                        Target Benchmark
+                      </div>
+                      <p className="font-body-sm text-body-sm text-on-surface font-semibold leading-snug">
+                        {currentTrackData.step4}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Features Section (Stitch Design Specification) */}
+          <section className="w-full bg-surface-container-low py-20 lg:py-28 border-y border-outline-variant/30" id="features-index">
+            <div className="max-w-7xl mx-auto px-margin-mobile lg:px-margin">
+              <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-6">
+                <div>
+                  <span className="font-label-sm text-label-sm uppercase tracking-widest text-secondary font-semibold block mb-2">
+                    Functional Modules
+                  </span>
+                  <h2 className="font-headline-lg text-headline-lg-mobile lg:text-headline-lg text-primary tracking-tight font-serif">
+                    Structured instrumentation for every phase.
+                  </h2>
+                </div>
+                <p className="font-body-md text-body-md text-on-surface-variant max-w-md">
+                  Five purpose-built tools engineered to deconstruct ambiguity and systematically validate your qualification graph.
                 </p>
               </div>
 
-              {/* Mini feature snippet */}
-              <div className="p-3.5 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC] grid sm:grid-cols-2 gap-3 text-xs">
-                <div>
-                  <span className="text-[11px] font-mono text-[#173D35] block mb-1 font-semibold">Matched Skills</span>
-                  <div className="flex flex-wrap gap-1">
-                    <span className="px-1.5 py-0.5 rounded-sm bg-[#DCE7D9] text-[#173D35] font-mono text-[10px]">React</span>
-                    <span className="px-1.5 py-0.5 rounded-sm bg-[#DCE7D9] text-[#173D35] font-mono text-[10px]">TypeScript</span>
-                    <span className="px-1.5 py-0.5 rounded-sm bg-[#DCE7D9] text-[#173D35] font-mono text-[10px]">PostgreSQL</span>
+              {/* Varied Editorial Rhythm (5 Items) */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* 1. Job Matcher (Lead Feature: 7 cols) */}
+                <div className="lg:col-span-7 bg-surface-container-lowest p-8 lg:p-10 rounded-xl shadow-sm flex flex-col justify-between border border-outline-variant/30 hover:border-primary/40 transition-colors">
+                  <div>
+                    <div className="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary-container mb-6">
+                      <Crosshair className="w-5 h-5 text-primary-container" />
+                    </div>
+                    <h3 className="font-headline-md text-headline-md text-primary mb-3 font-serif">
+                      Job Matcher
+                    </h3>
+                    <p className="font-body-md text-body-md text-on-surface-variant max-w-lg mb-8 leading-relaxed">
+                      Compare your skill graph against real market requirements to uncover exact alignment and gaps.
+                    </p>
+                  </div>
+                  <div>
+                    <Link
+                      to="/jobs"
+                      className="inline-flex items-center gap-1.5 font-label-md text-label-md text-primary font-semibold hover:text-primary-container transition-colors group"
+                    >
+                      <span>Explore Job Matcher</span>
+                      <span className="transition-transform group-hover:translate-x-1">→</span>
+                    </Link>
                   </div>
                 </div>
-                <div>
-                  <span className="text-[11px] font-mono text-[#C96F50] block mb-1 font-semibold">Missing Requirements</span>
-                  <div className="flex flex-wrap gap-1">
-                    <span className="px-1.5 py-0.5 rounded-sm bg-[#C96F50]/10 text-[#C96F50] font-mono text-[10px]">Redis Caching</span>
-                    <span className="px-1.5 py-0.5 rounded-sm bg-[#C96F50]/10 text-[#C96F50] font-mono text-[10px]">Kafka</span>
+
+                {/* 2. Interview Simulator (5 cols) */}
+                <div className="lg:col-span-5 bg-surface-container-lowest p-8 lg:p-10 rounded-xl shadow-sm flex flex-col justify-between border border-outline-variant/30 hover:border-primary/40 transition-colors">
+                  <div>
+                    <div className="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary-container mb-6">
+                      <Mic className="w-5 h-5 text-primary-container" />
+                    </div>
+                    <h3 className="font-headline-md text-headline-md text-primary mb-3 font-serif">
+                      Interview Simulator
+                    </h3>
+                    <p className="font-body-md text-body-md text-on-surface-variant mb-8 leading-relaxed">
+                      Practice high-stakes scenarios with dynamic questions tailored to target roles.
+                    </p>
+                  </div>
+                  <div>
+                    <Link
+                      to="/interview"
+                      className="inline-flex items-center gap-1.5 font-label-md text-label-md text-primary font-semibold hover:text-primary-container transition-colors group"
+                    >
+                      <span>Explore Interview Simulator</span>
+                      <span className="transition-transform group-hover:translate-x-1">→</span>
+                    </Link>
+                  </div>
+                </div>
+
+                {/* 3. Resume Analyzer (4 cols) */}
+                <div className="lg:col-span-4 bg-surface-container-lowest p-8 rounded-xl shadow-sm flex flex-col justify-between border border-outline-variant/30 hover:border-primary/40 transition-colors">
+                  <div>
+                    <div className="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary-container mb-6">
+                      <FileText className="w-5 h-5 text-primary-container" />
+                    </div>
+                    <h3 className="font-headline-sm text-headline-sm text-primary mb-3 font-serif">
+                      Resume Analyzer
+                    </h3>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant mb-8 leading-relaxed">
+                      Audit your resume for impact, clarity, and structural deficiencies with actionable guidance.
+                    </p>
+                  </div>
+                  <div>
+                    <Link
+                      to="/resume"
+                      className="inline-flex items-center gap-1.5 font-label-md text-label-md text-primary font-semibold hover:text-primary-container transition-colors group"
+                    >
+                      <span>Explore Resume Analyzer</span>
+                      <span className="transition-transform group-hover:translate-x-1">→</span>
+                    </Link>
+                  </div>
+                </div>
+
+                {/* 4. Portfolio Builder (4 cols) */}
+                <div className="lg:col-span-4 bg-surface-container-lowest p-8 rounded-xl shadow-sm flex flex-col justify-between border border-outline-variant/30 hover:border-primary/40 transition-colors">
+                  <div>
+                    <div className="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary-container mb-6">
+                      <Globe className="w-5 h-5 text-primary-container" />
+                    </div>
+                    <h3 className="font-headline-sm text-headline-sm text-primary mb-3 font-serif">
+                      Portfolio Builder
+                    </h3>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant mb-8 leading-relaxed">
+                      Structure and present case studies that highlight leadership and measurable outcomes.
+                    </p>
+                  </div>
+                  <div>
+                    <Link
+                      to="/portfolio"
+                      className="inline-flex items-center gap-1.5 font-label-md text-label-md text-primary font-semibold hover:text-primary-container transition-colors group"
+                    >
+                      <span>Explore Portfolio Builder</span>
+                      <span className="transition-transform group-hover:translate-x-1">→</span>
+                    </Link>
+                  </div>
+                </div>
+
+                {/* 5. Career Roadmap (4 cols) */}
+                <div className="lg:col-span-4 bg-surface-container-lowest p-8 rounded-xl shadow-sm flex flex-col justify-between border border-outline-variant/30 hover:border-primary/40 transition-colors">
+                  <div>
+                    <div className="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary-container mb-6">
+                      <Compass className="w-5 h-5 text-primary-container" />
+                    </div>
+                    <h3 className="font-headline-sm text-headline-sm text-primary mb-3 font-serif">
+                      Career Roadmap
+                    </h3>
+                    <p className="font-body-sm text-body-sm text-on-surface-variant mb-8 leading-relaxed">
+                      A clear sequential timeline of milestones to guide your progression to your next level.
+                    </p>
+                  </div>
+                  <div>
+                    <Link
+                      to="/roadmap"
+                      className="inline-flex items-center gap-1.5 font-label-md text-label-md text-primary font-semibold hover:text-primary-container transition-colors group"
+                    >
+                      <span>Explore Career Roadmap</span>
+                      <span className="transition-transform group-hover:translate-x-1">→</span>
+                    </Link>
                   </div>
                 </div>
               </div>
             </div>
+          </section>
 
-            <div className="pt-4 border-t border-[#E5E3DC] flex items-center justify-between text-xs">
-              <span className="font-mono text-[#6B726C]">Curated + Custom Descriptions</span>
-              <Link to="/jobs" className="text-[#173D35] font-semibold inline-flex items-center gap-1 hover:underline">
-                Explore Job Matcher <ChevronRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          </div>
+          {/* How It Works Section (Stitch Design Specification) */}
+          <section className="w-full bg-surface py-20 lg:py-28" id="methodology">
+            <div className="max-w-7xl mx-auto px-margin-mobile lg:px-margin">
+              <div className="max-w-2xl mb-16">
+                <span className="font-label-sm text-label-sm uppercase tracking-widest text-secondary font-semibold block mb-2">
+                  Process
+                </span>
+                <h2 className="font-headline-lg text-headline-lg-mobile lg:text-headline-lg text-primary tracking-tight font-serif">
+                  How it works.
+                </h2>
+              </div>
 
-          {/* Item 2: Personalized Roadmap (5 Cols) */}
-          <div className="lg:col-span-5 bg-white rounded-md p-6 sm:p-7 border border-[#E5E3DC] flex flex-col justify-between space-y-6 shadow-xs">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="w-9 h-9 rounded-sm bg-[#DCE7D9] text-[#173D35] flex items-center justify-center font-bold">
-                  <Compass className="w-4 h-4" />
+              {/* Exactly three steps in a clean horizontal progression */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-8 lg:gap-12">
+                <div className="flex flex-col bg-surface-container-lowest p-8 rounded-xl shadow-sm border border-outline-variant/30">
+                  <div className="font-label-sm text-label-sm text-secondary font-semibold tracking-widest mb-6">
+                    01 / AUDIT
+                  </div>
+                  <h3 className="font-headline-sm text-headline-sm text-primary mb-3 font-serif">
+                    Understand your skills
+                  </h3>
+                  <p className="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+                    Audit your current strengths and benchmark where your baseline stands today.
+                  </p>
                 </div>
-                <span className="font-mono text-xs text-[#6B726C]">02 // CURRICULUM</span>
-              </div>
 
-              <div>
-                <h3 className="text-lg font-serif text-[#20231F]">
-                  Phased Career Roadmap
-                </h3>
-                <p className="text-xs sm:text-sm text-[#6B726C] leading-relaxed mt-1">
-                  Structured learning tracks with verified engineering documentation links and hands-on milestone checklists.
-                </p>
-              </div>
-
-              {/* Mini progression check */}
-              <div className="p-3.5 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC] space-y-2 text-xs">
-                <div className="flex items-center justify-between font-mono text-[11px]">
-                  <span className="text-[#6B726C]">Phase 02: Distributed Systems</span>
-                  <span className="text-[#173D35] font-bold">3/4 Done</span>
+                <div className="flex flex-col bg-surface-container-lowest p-8 rounded-xl shadow-sm border border-outline-variant/30">
+                  <div className="font-label-sm text-label-sm text-secondary font-semibold tracking-widest mb-6">
+                    02 / PREPARE
+                  </div>
+                  <h3 className="font-headline-sm text-headline-sm text-primary mb-3 font-serif">
+                    Prepare for opportunities
+                  </h3>
+                  <p className="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+                    Address skill gaps with targeted interview practice and tailored documents.
+                  </p>
                 </div>
-                <div className="h-1.5 w-full bg-[#E5E3DC] rounded-full overflow-hidden">
-                  <div className="h-full bg-[#173D35] rounded-full w-3/4" />
+
+                <div className="flex flex-col bg-surface-container-lowest p-8 rounded-xl shadow-sm border border-outline-variant/30">
+                  <div className="font-label-sm text-label-sm text-secondary font-semibold tracking-widest mb-6">
+                    03 / ADVANCE
+                  </div>
+                  <h3 className="font-headline-sm text-headline-sm text-primary mb-3 font-serif">
+                    Track your progress
+                  </h3>
+                  <p className="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+                    Advance through deliberate milestones toward your verified target role.
+                  </p>
                 </div>
               </div>
             </div>
-
-            <div className="pt-4 border-t border-[#E5E3DC] flex items-center justify-between text-xs">
-              <span className="font-mono text-[#6B726C]">Interactive Checklists</span>
-              <Link to="/roadmap" className="text-[#173D35] font-semibold inline-flex items-center gap-1 hover:underline">
-                View Roadmap <ChevronRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          </div>
-
-          {/* Item 3: ATS Resume Analyzer (4 Cols) */}
-          <div className="lg:col-span-4 bg-white rounded-md p-6 border border-[#E5E3DC] flex flex-col justify-between space-y-4 shadow-xs">
-            <div className="space-y-3">
-              <div className="w-8 h-8 rounded-sm bg-[#DCE7D9] text-[#173D35] flex items-center justify-center font-bold">
-                <FileText className="w-4 h-4" />
-              </div>
-              <h3 className="text-base font-serif text-[#20231F]">
-                ATS Resume Diagnostic
-              </h3>
-              <p className="text-xs text-[#6B726C] leading-relaxed">
-                Scan keyword density, verify section formatting, and generate quantified STAR bullet points with PDF/DOCX import.
-              </p>
-            </div>
-            <div className="pt-3 border-t border-[#E5E3DC] flex items-center justify-between text-xs">
-              <span className="font-mono text-[#6B726C] text-[11px]">Instant Scoring</span>
-              <Link to="/resume" className="text-[#173D35] font-semibold hover:underline flex items-center gap-1">
-                Scan <ChevronRight className="w-3 h-3" />
-              </Link>
-            </div>
-          </div>
-
-          {/* Item 4: Mock Interview Simulator (4 Cols) */}
-          <div className="lg:col-span-4 bg-white rounded-md p-6 border border-[#E5E3DC] flex flex-col justify-between space-y-4 shadow-xs">
-            <div className="space-y-3">
-              <div className="w-8 h-8 rounded-sm bg-[#DCE7D9] text-[#173D35] flex items-center justify-center font-bold">
-                <Mic className="w-4 h-4" />
-              </div>
-              <h3 className="text-base font-serif text-[#20231F]">
-                STAR Mock Interview
-              </h3>
-              <p className="text-xs text-[#6B726C] leading-relaxed">
-                Timed simulation rounds across technical architecture and behavioral questions with instant NLP rubric breakdown.
-              </p>
-            </div>
-            <div className="pt-3 border-t border-[#E5E3DC] flex items-center justify-between text-xs">
-              <span className="font-mono text-[#6B726C] text-[11px]">STAR Rubric</span>
-              <Link to="/interview" className="text-[#173D35] font-semibold hover:underline flex items-center gap-1">
-                Practice <ChevronRight className="w-3 h-3" />
-              </Link>
-            </div>
-          </div>
-
-          {/* Item 5: Developer Showcase Portfolio (4 Cols) */}
-          <div className="lg:col-span-4 bg-white rounded-md p-6 border border-[#E5E3DC] flex flex-col justify-between space-y-4 shadow-xs">
-            <div className="space-y-3">
-              <div className="w-8 h-8 rounded-sm bg-[#DCE7D9] text-[#173D35] flex items-center justify-center font-bold">
-                <Globe className="w-4 h-4" />
-              </div>
-              <h3 className="text-base font-serif text-[#20231F]">
-                Hosted Portfolio Showcase
-              </h3>
-              <p className="text-xs text-[#6B726C] leading-relaxed">
-                Publish a clean, responsive developer showcase with custom slugs (`/p/:slug`), theme options, and one-click PDF export.
-              </p>
-            </div>
-            <div className="pt-3 border-t border-[#E5E3DC] flex items-center justify-between text-xs">
-              <span className="font-mono text-[#6B726C] text-[11px]">Live Hosting</span>
-              <Link to="/portfolio" className="text-[#173D35] font-semibold hover:underline flex items-center gap-1">
-                Publish <ChevronRight className="w-3 h-3" />
-              </Link>
-            </div>
-          </div>
+          </section>
         </div>
-      </section>
+      </main>
 
-      {/* 6. Systematic 3-Step Methodology */}
-      <section id="methodology" className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10 border-b border-[#E5E3DC]">
-        <div className="max-w-2xl space-y-2">
-          <span className="px-2.5 py-1 rounded-sm bg-[#DCE7D9] text-[#173D35] font-mono text-[11px] font-semibold uppercase tracking-wider inline-block">
-            Methodology
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-serif text-[#20231F]">
-            A three-step disciplined sequence to hiring readiness.
-          </h2>
-          <p className="text-xs sm:text-sm text-[#6B726C] leading-relaxed">
-            Eliminate trial-and-error by following an engineering-backed progression.
-          </p>
-        </div>
-
-        <div className="grid md:grid-cols-3 gap-6">
-          <div className="bg-white p-6 sm:p-7 rounded-md border border-[#E5E3DC] space-y-3 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-xs font-bold text-[#173D35]">STAGE 01</span>
-              <span className="font-mono text-[11px] text-[#6B726C]">DIAGNOSTIC</span>
-            </div>
-            <h3 className="font-serif text-lg text-[#20231F]">
-              Establish Quantitative Baseline
-            </h3>
-            <p className="text-xs text-[#6B726C] leading-relaxed">
-              Scan your resume against automated ATS filters. Pinpoint missing high-demand technical keywords, weak verbs, and unquantified metrics.
-            </p>
-          </div>
-
-          <div className="bg-white p-6 sm:p-7 rounded-md border border-[#E5E3DC] space-y-3 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-xs font-bold text-[#173D35]">STAGE 02</span>
-              <span className="font-mono text-[11px] text-[#6B726C]">REINFORCE</span>
-            </div>
-            <h3 className="font-serif text-lg text-[#20231F]">
-              Bridge Gaps & Drill Under Pressure
-            </h3>
-            <p className="text-xs text-[#6B726C] leading-relaxed">
-              Complete your personalized roadmap milestones with verified docs. Conduct timed mock technical rounds evaluated on STAR answer criteria.
-            </p>
-          </div>
-
-          <div className="bg-white p-6 sm:p-7 rounded-md border border-[#E5E3DC] space-y-3 shadow-xs">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-xs font-bold text-[#173D35]">STAGE 03</span>
-              <span className="font-mono text-[11px] text-[#6B726C]">DEPLOY</span>
-            </div>
-            <h3 className="font-serif text-lg text-[#20231F]">
-              Publish Proof of Competence
-            </h3>
-            <p className="text-xs text-[#6B726C] leading-relaxed">
-              Deploy your verified developer portfolio, link real GitHub implementations, and apply directly to matching roles with maximum qualification fit.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* 7. Take Command & Instant Sandbox CTA */}
-      <section className="py-20 border-b border-[#E5E3DC] bg-white">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-6">
-          <span className="px-2.5 py-1 rounded-sm bg-[#DCE7D9] text-[#173D35] font-mono text-[11px] font-semibold uppercase tracking-wider inline-block">
-            Immediate Access
-          </span>
-          <h2 className="text-3xl sm:text-4xl font-serif text-[#20231F]">
-            Start structuring your engineering career today.
-          </h2>
-          <p className="text-xs sm:text-sm text-[#6B726C] max-w-xl mx-auto leading-relaxed">
-            Zero marketing fluff, no credit card required. Run a resume diagnostic or take a mock interview round in under three minutes.
-          </p>
-
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-            <Link
-              to="/auth?mode=signup"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-sm bg-[#173D35] text-white font-medium text-xs hover:bg-[#0F2923] transition-all shadow-xs"
-            >
-              Get Started for Free
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-            <button
-              type="button"
-              onClick={handleDemoLaunch}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] text-[#20231F] font-mono text-xs hover:bg-white transition-colors cursor-pointer"
-            >
-              <Play className="w-3 h-3 text-[#173D35] fill-[#173D35]" />
-              Launch Instant Demo Sandbox
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {/* 8. Technical Minimalist Footer */}
-      <footer className="py-8 bg-[#F7F5F0]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-sm bg-[#173D35] flex items-center justify-center text-white">
-              <Briefcase className="w-3 h-3" />
-            </div>
-            <span className="font-serif text-sm text-[#173D35]">CareerBoost AI</span>
-            <span className="text-xs text-[#6B726C] font-mono ml-2">© {new Date().getFullYear()}</span>
-            <span className="hidden sm:inline-flex items-center gap-1 ml-4 text-[11px] font-mono text-[#173D35]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#173D35]" /> Systems Operational
+      {/* Footer (Stitch Specification) */}
+      <footer className="w-full bg-surface-container-low border-t border-outline-variant/30 py-space-xl">
+        <div className="max-w-7xl mx-auto px-margin-mobile lg:px-margin flex flex-col md:flex-row items-center justify-between gap-space-lg">
+          <div className="flex items-center gap-1.5">
+            <span className="font-headline-sm text-headline-sm text-primary tracking-tight font-serif">
+              CareerBoost AI
             </span>
+            <span className="w-1.5 h-1.5 rounded-full bg-primary-container mt-1.5" />
           </div>
 
-          <div className="flex items-center gap-5 text-xs text-[#6B726C] font-mono">
-            <Link to="/resume" className="hover:text-[#173D35] transition-colors">Resume ATS</Link>
-            <Link to="/interview" className="hover:text-[#173D35] transition-colors">Mock Rounds</Link>
-            <Link to="/jobs" className="hover:text-[#173D35] transition-colors">Job Matcher</Link>
-            <Link to="/roadmap" className="hover:text-[#173D35] transition-colors">Roadmap</Link>
-            <Link to="/portfolio" className="hover:text-[#173D35] transition-colors">Portfolio</Link>
+          <nav className="flex flex-wrap items-center justify-center gap-space-lg">
+            <a
+              href="#features-index"
+              className="font-label-md transition-colors text-primary font-medium hover:underline"
+            >
+              Features
+            </a>
+            <a
+              href="#methodology"
+              className="font-label-md transition-colors text-on-surface-variant hover:text-on-surface"
+            >
+              Methodology
+            </a>
+            <Link
+              to="/settings"
+              className="font-label-md transition-colors text-on-surface-variant hover:text-on-surface"
+            >
+              Privacy &amp; Security
+            </Link>
+            <a
+              href="mailto:contact@careerboost.ai"
+              className="font-label-md transition-colors text-on-surface-variant hover:text-on-surface"
+            >
+              Contact
+            </a>
+          </nav>
+
+          <div className="font-body-sm text-body-sm text-on-surface-variant">
+            © 2026 CareerBoost AI. All rights reserved.
           </div>
         </div>
       </footer>

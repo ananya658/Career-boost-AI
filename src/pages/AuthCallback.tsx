@@ -80,29 +80,26 @@ export default function AuthCallback() {
   }, [navigate, searchParams, user, errorMessage]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#F7F5F0] text-[#20231F] p-4 selection:bg-[#DCE7D9] selection:text-[#173D35]">
-      <div className="w-full max-w-sm p-8 rounded-md border border-[#E5E3DC] bg-white shadow-xs flex flex-col items-center text-center gap-4">
+    <div className="min-h-screen flex items-center justify-center bg-surface text-on-surface p-4 selection:bg-secondary-container selection:text-primary font-body-md">
+      <div className="w-full max-w-sm p-8 rounded-xl border border-outline-variant/30 bg-surface-container-lowest shadow-sm flex flex-col items-center text-center gap-4">
         {errorMessage ? (
           <>
-            <div className="w-10 h-10 rounded-sm bg-[#C96F50]/10 border border-[#C96F50]/20 flex items-center justify-center text-[#C96F50] mb-1">
+            <div className="w-10 h-10 rounded-xl bg-error-container/40 border border-error-container flex items-center justify-center text-error mb-1">
               <AlertCircle className="w-5 h-5" />
             </div>
-            <h2 className="text-base font-serif text-[#20231F]">Sign-In Verification Failed</h2>
-            <p className="text-xs text-[#6B726C]">{errorMessage}</p>
-            <p className="text-[11px] text-[#6B726C] font-mono animate-pulse">Redirecting back to login...</p>
+            <h2 className="font-headline-sm text-base font-serif text-primary">Sign-In Verification Failed</h2>
+            <p className="font-body-sm text-xs text-on-surface-variant leading-relaxed">{errorMessage}</p>
+            <p className="text-[11px] text-on-surface-variant font-mono animate-pulse">Redirecting back to login...</p>
           </>
         ) : (
           <>
-            <div className="w-10 h-10 rounded-sm bg-[#173D35] flex items-center justify-center text-white mb-1">
+            <div className="w-10 h-10 rounded-xl bg-primary-container flex items-center justify-center text-on-primary mb-1 shadow-xs">
               <Loader2 className="w-5 h-5 animate-spin" />
             </div>
-            <h2 className="text-base font-serif text-[#20231F]">Completing Authentication</h2>
-            <p className="text-xs text-[#6B726C]">
-              Verifying Google credentials and initializing your engineering session...
+            <h2 className="font-headline-sm text-base font-serif text-primary">Completing Authentication</h2>
+            <p className="font-body-sm text-xs text-on-surface-variant leading-relaxed">
+              Verifying your OAuth security tokens with Supabase and establishing your executive workspace session...
             </p>
-            <div className="w-full bg-[#F7F5F0] h-1.5 rounded-full overflow-hidden mt-2 border border-[#E5E3DC]">
-              <div className="bg-[#173D35] h-full w-2/3 animate-pulse rounded-full" />
-            </div>
           </>
         )}
       </div>

@@ -53,11 +53,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { name: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-    { name: 'Resume Analyzer', path: '/resume', icon: FileText },
-    { name: 'Interview Simulator', path: '/interview', icon: Mic },
     { name: 'Job Matcher', path: '/jobs', icon: Crosshair },
-    { name: 'Career Roadmap', path: '/roadmap', icon: Compass },
+    { name: 'Interview Simulator', path: '/interview', icon: Mic },
+    { name: 'Resume Analyzer', path: '/resume', icon: FileText },
     { name: 'Portfolio Builder', path: '/portfolio', icon: Globe },
+    { name: 'Career Roadmap', path: '/roadmap', icon: Compass },
     { name: 'Profile & Settings', path: '/settings', icon: Settings },
   ];
 
@@ -72,36 +72,35 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const userInitials = displayName.slice(0, 2).toUpperCase();
 
   return (
-    <div className="flex h-screen bg-background text-foreground overflow-hidden selection:bg-primary/20 selection:text-primary">
-      {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col w-64 border-r border-border bg-card z-20 shrink-0">
+    <div className="flex h-screen bg-surface text-on-surface overflow-hidden selection:bg-secondary-container selection:text-primary font-body-md">
+      {/* Desktop Sidebar (Stitch Studio Workspace Specification) */}
+      <aside className="hidden md:flex flex-col w-64 border-r border-outline-variant/30 bg-surface-container-lowest z-20 shrink-0">
         {/* Brand */}
-        <div className="p-5 pb-4 border-b border-border">
-          <Link to="/dashboard" className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded bg-primary flex items-center justify-center text-primary-foreground font-serif text-lg leading-none shadow-xs">
-              C
-            </div>
-            <div className="flex flex-col">
-              <span className="font-serif text-lg leading-tight tracking-tight text-foreground font-normal">
-                CareerBoost
-              </span>
-              <span className="text-[10px] font-sans text-muted-foreground uppercase tracking-widest font-semibold">
-                Studio Edition
-              </span>
-            </div>
+        <div className="p-5 pb-4 border-b border-outline-variant/20">
+          <Link to="/dashboard" className="flex items-center gap-1.5 focus:outline-none">
+            <span className="font-headline-sm text-headline-sm text-primary tracking-tight font-serif">
+              CareerBoost AI
+            </span>
+            <span className="w-1.5 h-1.5 rounded-full bg-primary-container mt-1.5" />
           </Link>
+          <div className="mt-1 flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+            <span className="font-label-sm text-[10px] uppercase tracking-wider text-secondary font-semibold">
+              Studio Workspace
+            </span>
+          </div>
         </div>
 
-        {/* Minimal Level & Progression Pill */}
-        <div className="px-4 py-3 border-b border-border/70">
-          <div className="p-2.5 rounded bg-muted/40 border border-border space-y-1.5">
+        {/* Level & Progression Pill */}
+        <div className="px-4 py-3 border-b border-outline-variant/20">
+          <div className="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/20 space-y-1.5">
             <div className="flex justify-between items-center text-[11px] font-sans">
-              <span className="font-semibold text-foreground tracking-tight">Level {level} Track</span>
-              <span className="text-muted-foreground font-mono text-[10px]">{xp % 100}/100 XP</span>
+              <span className="font-semibold text-primary tracking-tight">Level {level} Track</span>
+              <span className="text-on-surface-variant font-mono text-[10px]">{xp % 100}/100 XP</span>
             </div>
-            <div className="h-1 bg-border rounded-full overflow-hidden">
+            <div className="h-1 bg-outline-variant/30 rounded-full overflow-hidden">
               <div
-                className="h-full bg-primary rounded-full transition-all duration-500"
+                className="h-full bg-primary-container rounded-full transition-all duration-500"
                 style={{ width: `${Math.min(Math.max(xp % 100, 6), 100)}%` }}
               />
             </div>
@@ -109,7 +108,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto">
+        <nav className="flex-1 px-3 py-3 space-y-1 overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive =
@@ -120,16 +119,16 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.path}
                 to={item.path}
-                className={`flex items-center gap-2.5 px-3 py-2 rounded text-xs transition-colors ${
+                className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors ${
                   isActive
-                    ? 'text-primary bg-secondary/70 font-semibold border border-primary/15'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/50 font-medium'
+                    ? 'text-primary bg-secondary-container font-semibold border border-primary/20 shadow-2xs'
+                    : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-low font-medium'
                 }`}
               >
-                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-primary' : 'text-muted-foreground'}`} />
-                <span>{item.name}</span>
+                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-primary' : 'text-on-surface-variant'}`} />
+                <span className="font-sans">{item.name}</span>
                 {isActive && (
-                  <span className="ml-auto w-1.5 h-1.5 rounded-full bg-accent" />
+                  <span className="ml-auto w-1.5 h-1.5 rounded-none rotate-45 bg-on-tertiary-container" />
                 )}
               </Link>
             );
@@ -137,69 +136,82 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </nav>
 
         {/* User Card & Controls Footer */}
-        <div className="p-3 border-t border-border bg-card space-y-2">
-          <div className="flex items-center justify-between gap-2 p-1.5 rounded hover:bg-muted/30 transition-colors">
+        <div className="p-3 border-t border-outline-variant/20 bg-surface-container-lowest space-y-2">
+          <div className="flex items-center justify-between gap-2 p-1.5 rounded-lg hover:bg-surface-container-low transition-colors">
             <Link to="/settings" className="flex items-center gap-2.5 min-w-0 flex-1">
               {avatarUrl ? (
                 <img
                   src={avatarUrl}
                   alt={displayName}
-                  className="w-7 h-7 rounded object-cover border border-border shrink-0"
+                  className="w-7 h-7 rounded-md object-cover border border-outline-variant/40 shrink-0"
                 />
               ) : (
-                <div className="w-7 h-7 rounded bg-secondary text-primary flex items-center justify-center font-sans font-semibold text-[11px] shrink-0 border border-border">
+                <div className="w-7 h-7 rounded-md bg-secondary-container text-primary flex items-center justify-center font-sans font-semibold text-[11px] shrink-0 border border-outline-variant/30">
                   {userInitials}
                 </div>
               )}
               <div className="flex flex-col min-w-0">
-                <span className="text-xs font-semibold truncate text-foreground leading-tight">{displayName}</span>
-                <span className="text-[10px] text-muted-foreground truncate font-mono">{user?.email}</span>
+                <span className="text-xs font-semibold truncate text-on-surface leading-tight font-sans">
+                  {displayName}
+                </span>
+                <span className="text-[10px] text-on-surface-variant truncate font-mono">
+                  {user?.email}
+                </span>
               </div>
             </Link>
             <button
               type="button"
               onClick={() => setIsDark(!isDark)}
               title="Toggle theme"
-              className="p-1.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors shrink-0"
+              className="p-1.5 rounded text-on-surface-variant hover:text-on-surface hover:bg-surface-container transition-colors shrink-0 cursor-pointer"
             >
               {isDark ? <Sun className="w-3.5 h-3.5 text-amber-500" /> : <Moon className="w-3.5 h-3.5" />}
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={signOut}
-            className="flex items-center justify-center gap-1.5 px-3 py-1.5 w-full rounded text-xs font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors border border-transparent hover:border-destructive/20"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            Sign Out
-          </button>
+          <div className="flex items-center gap-1">
+            <Link
+              to="/"
+              className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-md text-[11px] font-medium text-on-surface-variant hover:text-primary hover:bg-surface-container-low transition-colors"
+            >
+              <ExternalLink className="w-3 h-3" />
+              <span>Public Home</span>
+            </Link>
+            <button
+              type="button"
+              onClick={signOut}
+              className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-md text-[11px] font-medium text-on-surface-variant hover:text-error hover:bg-error-container/30 transition-colors cursor-pointer"
+            >
+              <LogOut className="w-3 h-3" />
+              <span>Sign Out</span>
+            </button>
+          </div>
         </div>
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col h-screen overflow-hidden relative">
+      <div className="flex-1 flex flex-col h-screen overflow-hidden relative bg-surface">
         {/* Mobile Top Header */}
-        <header className="md:hidden flex items-center justify-between px-4 py-3 border-b border-border bg-card z-30">
-          <Link to="/dashboard" className="flex items-center gap-2 font-serif text-base text-foreground font-normal">
-            <div className="w-6 h-6 rounded bg-primary flex items-center justify-center text-primary-foreground font-serif text-sm">
-              C
-            </div>
-            <span>CareerBoost</span>
+        <header className="md:hidden flex items-center justify-between px-4 py-3 border-b border-outline-variant/30 bg-surface-container-lowest z-30">
+          <Link to="/dashboard" className="flex items-center gap-1.5">
+            <span className="font-headline-sm text-sm text-primary tracking-tight font-serif">
+              CareerBoost AI
+            </span>
+            <span className="w-1.5 h-1.5 rounded-full bg-primary-container mt-1" />
           </Link>
 
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setIsDark(!isDark)}
-              className="p-1.5 rounded text-muted-foreground hover:text-foreground"
+              className="p-1.5 rounded text-on-surface-variant hover:text-on-surface cursor-pointer"
             >
               {isDark ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4" />}
             </button>
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-              className="p-1.5 rounded text-foreground hover:bg-muted"
+              className="p-1.5 rounded text-on-surface hover:bg-surface-container cursor-pointer"
             >
               {isMobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -213,11 +225,11 @@ export default function Layout({ children }: { children: React.ReactNode }) {
               initial={{ opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              className="absolute top-[49px] left-0 right-0 bottom-0 bg-background z-50 p-4 md:hidden overflow-y-auto flex flex-col border-b border-border"
+              className="absolute top-[49px] left-0 right-0 bottom-0 bg-surface z-50 p-4 md:hidden overflow-y-auto flex flex-col border-b border-outline-variant/30"
             >
-              <div className="mb-3 p-3 rounded bg-card border border-border text-xs flex items-center justify-between">
-                <span className="font-semibold text-foreground">Level {level} Track</span>
-                <span className="text-muted-foreground font-mono">{xp} XP</span>
+              <div className="mb-3 p-3 rounded-lg bg-surface-container-lowest border border-outline-variant/30 text-xs flex items-center justify-between">
+                <span className="font-semibold text-primary">Level {level} Track</span>
+                <span className="text-on-surface-variant font-mono">{xp} XP</span>
               </div>
 
               <nav className="space-y-1 flex-1">
@@ -231,10 +243,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                       key={item.path}
                       to={item.path}
                       onClick={() => setIsMobileMenuOpen(false)}
-                      className={`flex items-center gap-2.5 px-3 py-2.5 rounded text-xs font-medium transition-colors ${
+                      className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-medium transition-colors ${
                         isActive
-                          ? 'bg-secondary text-primary font-semibold border border-primary/20'
-                          : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                          ? 'bg-secondary-container text-primary font-semibold border border-primary/20'
+                          : 'text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface'
                       }`}
                     >
                       <Icon className="w-4 h-4" />
@@ -244,18 +256,18 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 })}
               </nav>
 
-              <div className="pt-3 border-t border-border mt-3 space-y-2">
+              <div className="pt-3 border-t border-outline-variant/30 mt-3 space-y-2">
                 <Link
                   to="/"
                   onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground py-1"
+                  className="flex items-center gap-2 text-xs text-on-surface-variant hover:text-on-surface py-1"
                 >
                   <ExternalLink className="w-3.5 h-3.5" /> View Public Landing Page
                 </Link>
                 <button
                   type="button"
                   onClick={signOut}
-                  className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded bg-muted text-muted-foreground text-xs font-semibold hover:text-destructive hover:bg-destructive/10 transition-colors"
+                  className="w-full flex items-center justify-center gap-1.5 py-2.5 rounded-lg bg-surface-container text-on-surface-variant text-xs font-semibold hover:text-error hover:bg-error-container/30 transition-colors cursor-pointer"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   Sign Out
@@ -267,7 +279,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
         {/* Scrollable Page Body */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <div className="max-w-6xl mx-auto">
+          <div className="max-w-7xl mx-auto">
             {children}
           </div>
         </main>

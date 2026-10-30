@@ -285,34 +285,42 @@ export default function ResumeAnalyzer() {
   if (loading) {
     return (
       <div className="flex justify-center items-center py-24">
-        <Loader2 className="w-8 h-8 animate-spin text-[#173D35]" />
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
       </div>
     );
   }
 
   return (
-    <div className="space-y-6 pb-12 max-w-6xl mx-auto selection:bg-[#DCE7D9] selection:text-[#173D35]">
-      {/* Header */}
+    <div className="space-y-6 pb-12 max-w-6xl mx-auto selection:bg-secondary-container selection:text-primary font-body-md">
+      {/* Header (Stitch Specification) */}
       <div>
-        <h1 className="text-2xl sm:text-3xl font-serif text-[#20231F]">Resume Analyzer</h1>
-        <p className="text-xs sm:text-sm text-[#6B726C] mt-0.5">
-          Scan your resume against modern ATS filters, identify missing skills, and generate quantifiable bullet points.
+        <div className="flex items-center gap-2 mb-1">
+          <span className="w-2 h-2 rounded-full bg-primary-container" />
+          <span className="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-semibold">
+            Document Intelligence
+          </span>
+        </div>
+        <h1 className="font-headline-lg text-2xl sm:text-3xl font-serif text-primary tracking-tight">
+          Resume Analyzer
+        </h1>
+        <p className="font-body-sm text-xs sm:text-sm text-on-surface-variant mt-0.5">
+          Audit your resume for impact, clarity, and structural deficiencies with actionable guidance.
         </p>
       </div>
 
       <div className="grid lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Input Form */}
+        {/* Left Column: Input Form (Stitch Pure White Work Surface) */}
         <div className="lg:col-span-5 space-y-6">
-          <div className="bg-white rounded-md p-6 border border-[#E5E3DC] space-y-5 shadow-xs">
+          <div className="bg-surface-container-lowest rounded-xl p-6 sm:p-7 border border-outline-variant/30 space-y-5 shadow-sm">
             {/* Target Role Selector */}
             <div>
-              <label className="block text-xs font-mono font-medium text-[#6B726C] uppercase tracking-wider mb-2">
+              <label className="block font-label-md text-xs font-semibold text-on-surface mb-2">
                 Target Job Profile
               </label>
               <select
                 value={targetRole}
                 onChange={(e) => setTargetRole(e.target.value)}
-                className="w-full rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] px-3.5 py-2.5 text-xs text-[#20231F] font-medium outline-none focus:border-[#173D35] focus:bg-white transition-colors"
+                className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-low px-3.5 py-2.5 text-xs text-on-surface font-medium outline-none focus:border-primary focus:bg-surface-container-lowest transition-colors"
               >
                 {TARGET_ROLES.map((r) => (
                   <option key={r} value={r}>{r}</option>
@@ -321,12 +329,14 @@ export default function ResumeAnalyzer() {
             </div>
 
             {/* Input Mode Tabs */}
-            <div className="flex rounded-sm bg-[#F7F5F0] p-1 border border-[#E5E3DC] text-xs font-medium">
+            <div className="flex rounded-lg bg-surface-container p-1 border border-outline-variant/30 text-xs font-medium">
               <button
                 type="button"
                 onClick={() => setActiveTab('paste')}
-                className={`flex-1 py-1.5 rounded-sm transition-all ${
-                  activeTab === 'paste' ? 'bg-white text-[#173D35] font-semibold border border-[#E5E3DC] shadow-xs' : 'text-[#6B726C] hover:text-[#20231F]'
+                className={`flex-1 py-1.5 rounded-md transition-all cursor-pointer ${
+                  activeTab === 'paste'
+                    ? 'bg-surface-container-lowest text-primary font-semibold border border-outline-variant/40 shadow-xs'
+                    : 'text-on-surface-variant hover:text-on-surface'
                 }`}
               >
                 Paste Text
@@ -334,8 +344,10 @@ export default function ResumeAnalyzer() {
               <button
                 type="button"
                 onClick={() => setActiveTab('upload')}
-                className={`flex-1 py-1.5 rounded-sm transition-all ${
-                  activeTab === 'upload' ? 'bg-white text-[#173D35] font-semibold border border-[#E5E3DC] shadow-xs' : 'text-[#6B726C] hover:text-[#20231F]'
+                className={`flex-1 py-1.5 rounded-md transition-all cursor-pointer ${
+                  activeTab === 'upload'
+                    ? 'bg-surface-container-lowest text-primary font-semibold border border-outline-variant/40 shadow-xs'
+                    : 'text-on-surface-variant hover:text-on-surface'
                 }`}
               >
                 Upload File (PDF / DOCX)
@@ -344,7 +356,7 @@ export default function ResumeAnalyzer() {
 
             {activeTab === 'paste' ? (
               <div>
-                <label className="block text-xs font-mono font-medium text-[#6B726C] uppercase tracking-wider mb-1.5">
+                <label className="block font-label-md text-xs font-semibold text-on-surface mb-1.5">
                   Resume Content
                 </label>
                 <textarea
@@ -352,7 +364,7 @@ export default function ResumeAnalyzer() {
                   onChange={(e) => setResumeText(e.target.value)}
                   rows={8}
                   placeholder="Paste your complete resume text here (Summary, Skills, Work Experience, Education)..."
-                  className="w-full rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] p-3 text-xs font-mono outline-none focus:border-[#173D35] focus:bg-white text-[#20231F] resize-y transition-colors"
+                  className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-low p-3.5 text-xs font-mono outline-none focus:border-primary focus:bg-surface-container-lowest text-on-surface resize-y transition-colors leading-relaxed"
                 />
               </div>
             ) : (
@@ -366,21 +378,21 @@ export default function ResumeAnalyzer() {
                 />
                 <div
                   onClick={() => fileInputRef.current?.click()}
-                  className="border-2 border-dashed border-[#E5E3DC] hover:border-[#173D35] rounded-sm p-8 text-center cursor-pointer transition-colors bg-[#F7F5F0]"
+                  className="border-2 border-dashed border-outline-variant/60 hover:border-primary rounded-xl p-8 text-center cursor-pointer transition-colors bg-surface-container-low"
                 >
-                  <Upload className="w-6 h-6 text-[#173D35] mx-auto mb-2" />
-                  <p className="text-xs font-medium text-[#20231F]">
-                    {file ? file.name : 'Click to upload PDF, DOCX, or TXT'}
+                  <Upload className="w-6 h-6 text-primary mx-auto mb-2" />
+                  <p className="text-xs font-semibold text-on-surface font-sans">
+                    {file ? file.name : 'Click to select PDF, DOCX, or TXT'}
                   </p>
-                  <p className="text-[11px] text-[#6B726C] font-mono mt-1">Maximum file size: 5 MB</p>
+                  <p className="text-[11px] text-on-surface-variant font-mono mt-1">Maximum file size: 5 MB</p>
                 </div>
               </div>
             )}
 
             {/* Optional Job Description */}
             <div>
-              <label className="block text-xs font-mono font-medium text-[#6B726C] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                <Target className="w-3.5 h-3.5 text-[#173D35]" />
+              <label className="block font-label-md text-xs font-semibold text-on-surface mb-1.5 flex items-center gap-1.5">
+                <Target className="w-3.5 h-3.5 text-primary" />
                 Target Job Description (Optional for gap analysis)
               </label>
               <textarea
@@ -388,14 +400,14 @@ export default function ResumeAnalyzer() {
                 onChange={(e) => setJobDescription(e.target.value)}
                 rows={3}
                 placeholder="Paste the job posting description here to calculate precise keyword matching..."
-                className="w-full rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] p-3 text-xs outline-none focus:border-[#173D35] focus:bg-white text-[#20231F] resize-none transition-colors"
+                className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-low p-3.5 text-xs outline-none focus:border-primary focus:bg-surface-container-lowest text-on-surface resize-none transition-colors leading-relaxed"
               />
             </div>
 
             {error && (
-              <div className="p-3 rounded-sm bg-[#C96F50]/10 text-[#C96F50] border border-[#C96F50]/20 text-xs font-medium flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                {error}
+              <div className="p-3 rounded-lg bg-error-container/40 text-on-error-container border border-error-container text-xs font-medium flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-error" />
+                <span>{error}</span>
               </div>
             )}
 
@@ -403,7 +415,7 @@ export default function ResumeAnalyzer() {
               type="button"
               disabled={analyzing}
               onClick={handleAnalyze}
-              className="w-full py-2.5 rounded-sm bg-[#173D35] text-white font-medium text-xs hover:bg-[#0F2923] disabled:opacity-50 flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer"
+              className="w-full py-2.5 rounded-lg bg-primary text-on-primary font-semibold text-xs hover:bg-primary-container disabled:opacity-50 flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer"
             >
               {analyzing ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
               {analyzing ? 'Evaluating Resume Content...' : 'Run ATS Evaluation'}
@@ -412,10 +424,12 @@ export default function ResumeAnalyzer() {
 
           {/* Past Analyses History */}
           {analyses.length > 0 && (
-            <div className="bg-white rounded-md p-5 border border-[#E5E3DC] space-y-4 shadow-xs">
+            <div className="bg-surface-container-lowest rounded-xl p-5 border border-outline-variant/30 space-y-4 shadow-sm">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-mono font-medium uppercase tracking-wider text-[#6B726C]">Past Analyses ({analyses.length})</h3>
-                <span className="text-[11px] text-[#6B726C] font-mono">Saved</span>
+                <h3 className="font-label-sm text-xs font-semibold uppercase tracking-wider text-secondary">
+                  Past Analyses ({analyses.length})
+                </h3>
+                <span className="text-[11px] text-on-surface-variant font-mono">Saved</span>
               </div>
 
               <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
@@ -431,24 +445,27 @@ export default function ResumeAnalyzer() {
                         title: a.title,
                       });
                     }}
-                    className="p-3 rounded-sm bg-[#F7F5F0] hover:bg-white border border-[#E5E3DC] cursor-pointer transition-colors flex items-center justify-between gap-3 text-xs"
+                    className="p-3 rounded-lg bg-surface-container-low hover:bg-surface-container border border-outline-variant/30 cursor-pointer transition-colors flex items-center justify-between gap-3 text-xs"
                   >
                     <div className="min-w-0">
-                      <span className="font-serif text-[#20231F] truncate block">{a.title}</span>
-                      <span className="text-[10px] text-[#6B726C] flex items-center gap-1 font-mono">
+                      <span className="font-serif text-on-surface truncate block font-medium">{a.title}</span>
+                      <span className="text-[10px] text-on-surface-variant flex items-center gap-1 font-mono">
                         <Clock className="w-3 h-3" /> {new Date(a.created_at || '').toLocaleDateString()}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="font-mono font-bold text-[#173D35]">{a.ats_score}%</span>
+                      <span className="font-mono font-bold text-primary bg-secondary-container px-2 py-0.5 rounded tabular-nums">
+                        {a.ats_score}%
+                      </span>
                       <button
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           void handleDelete(a.id);
                         }}
-                        className="p-1 hover:text-[#C96F50] text-[#6B726C] transition-colors"
+                        className="p-1 hover:text-error text-on-surface-variant transition-colors cursor-pointer"
+                        title="Delete record"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -463,50 +480,56 @@ export default function ResumeAnalyzer() {
         {/* Right Column: Active Results View */}
         <div className="lg:col-span-7 space-y-6">
           {activeAnalysis ? (
-            <div className="bg-white rounded-md p-6 sm:p-7 border border-[#E5E3DC] space-y-7 shadow-xs">
+            <div className="bg-surface-container-lowest rounded-xl p-6 sm:p-7 border border-outline-variant/30 space-y-7 shadow-sm">
               {/* ATS Score Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E5E3DC] pb-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-outline-variant/20 pb-5">
                 <div>
-                  <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#173D35]">ATS Diagnostic Report</span>
-                  <h2 className="text-xl sm:text-2xl font-serif text-[#20231F] mt-0.5">{activeAnalysis.title}</h2>
-                  <p className="text-xs text-[#6B726C]">Calibrated for {targetRole}</p>
+                  <span className="font-label-sm text-[11px] font-semibold uppercase tracking-wider text-secondary">
+                    ATS Diagnostic Report
+                  </span>
+                  <h2 className="font-headline-sm text-xl sm:text-2xl font-serif text-primary mt-0.5">
+                    {activeAnalysis.title}
+                  </h2>
+                  <p className="font-body-sm text-xs text-on-surface-variant">Calibrated for {targetRole}</p>
                 </div>
 
                 <div className="flex items-center gap-4">
                   <div className="text-left sm:text-right">
                     <div
-                      className={`text-3xl font-serif font-normal ${
+                      className={`text-4xl font-serif font-normal tabular-nums ${
                         activeAnalysis.score >= 80
-                          ? 'text-[#173D35]'
+                          ? 'text-primary'
                           : activeAnalysis.score >= 60
-                          ? 'text-[#173D35]'
-                          : 'text-[#C96F50]'
+                          ? 'text-primary'
+                          : 'text-on-tertiary-container'
                       }`}
                     >
                       {activeAnalysis.score}%
                     </div>
-                    <span className="text-[10px] font-mono text-[#6B726C] uppercase tracking-wider">ATS Score</span>
+                    <span className="font-label-sm text-[10px] text-on-surface-variant uppercase tracking-wider">
+                      ATS Score
+                    </span>
                   </div>
                 </div>
               </div>
 
               {/* Section Health Badges */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center font-mono">
-                <div className="p-3 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC]">
-                  <span className="text-[10px] text-[#6B726C] uppercase block">Skills Detected</span>
-                  <span className="text-lg font-bold text-[#173D35]">{activeAnalysis.parsed.skills.length}</span>
+                <div className="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant/20">
+                  <span className="text-[10px] text-on-surface-variant uppercase block">Skills Detected</span>
+                  <span className="text-xl font-bold text-primary tabular-nums">{activeAnalysis.parsed.skills.length}</span>
                 </div>
-                <div className="p-3 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC]">
-                  <span className="text-[10px] text-[#6B726C] uppercase block">Action Verbs</span>
-                  <span className="text-lg font-bold text-[#173D35]">{activeAnalysis.parsed.experience.length}</span>
+                <div className="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant/20">
+                  <span className="text-[10px] text-on-surface-variant uppercase block">Action Verbs</span>
+                  <span className="text-xl font-bold text-primary tabular-nums">{activeAnalysis.parsed.experience.length}</span>
                 </div>
-                <div className="p-3 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC]">
-                  <span className="text-[10px] text-[#6B726C] uppercase block">Metrics Found</span>
-                  <span className="text-lg font-bold text-[#173D35]">{activeAnalysis.parsed.metricsFound.length}</span>
+                <div className="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant/20">
+                  <span className="text-[10px] text-on-surface-variant uppercase block">Metrics Found</span>
+                  <span className="text-xl font-bold text-primary tabular-nums">{activeAnalysis.parsed.metricsFound.length}</span>
                 </div>
-                <div className="p-3 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC]">
-                  <span className="text-[10px] text-[#6B726C] uppercase block">Education</span>
-                  <span className="text-sm font-bold text-[#173D35] leading-loose">
+                <div className="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant/20">
+                  <span className="text-[10px] text-on-surface-variant uppercase block">Education</span>
+                  <span className="text-sm font-bold text-primary leading-loose">
                     {activeAnalysis.parsed.education.length ? 'Verified' : 'Missing'}
                   </span>
                 </div>
@@ -514,10 +537,13 @@ export default function ResumeAnalyzer() {
 
               {/* Detected Skills Breakdown */}
               <div className="space-y-2.5">
-                <h3 className="text-sm font-serif text-[#20231F]">Identified Technical Skills</h3>
+                <h3 className="font-headline-sm text-sm font-serif text-primary">Identified Technical Skills</h3>
                 <div className="flex flex-wrap gap-1.5">
                   {activeAnalysis.parsed.skills.map((skill) => (
-                    <span key={skill} className="px-2.5 py-0.5 rounded-sm bg-[#DCE7D9] border border-[#173D35]/15 text-[#173D35] text-xs font-mono">
+                    <span
+                      key={skill}
+                      className="px-2.5 py-0.5 rounded-md bg-secondary-container border border-primary/15 text-primary text-xs font-sans font-medium"
+                    >
                       {skill}
                     </span>
                   ))}
@@ -526,13 +552,16 @@ export default function ResumeAnalyzer() {
 
               {/* Missing Skills against JD if provided */}
               {activeAnalysis.missingSkills.length > 0 && (
-                <div className="space-y-2 p-4 rounded-sm bg-[#C96F50]/10 border border-[#C96F50]/20">
-                  <span className="text-xs font-mono font-semibold text-[#C96F50] uppercase tracking-wider block">
+                <div className="space-y-2 p-4 rounded-lg bg-tertiary-fixed/20 border border-tertiary/20">
+                  <span className="font-label-sm text-xs font-semibold text-on-tertiary-container uppercase tracking-wider block">
                     Keywords in Job Description Missing from Resume
                   </span>
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {activeAnalysis.missingSkills.map((s) => (
-                      <span key={s} className="px-2 py-0.5 rounded-sm bg-white text-[#C96F50] border border-[#C96F50]/30 text-xs font-mono">
+                      <span
+                        key={s}
+                        className="px-2.5 py-0.5 rounded-md bg-surface-container-lowest text-on-tertiary-container border border-tertiary/20 text-xs font-sans font-medium"
+                      >
                         {s}
                       </span>
                     ))}
@@ -542,22 +571,22 @@ export default function ResumeAnalyzer() {
 
               {/* Strengths & Actionable Suggestions */}
               <div className="grid sm:grid-cols-2 gap-4 text-xs">
-                <div className="p-4 rounded-sm bg-white border border-[#E5E3DC] space-y-2">
-                  <span className="font-mono text-xs font-semibold text-[#173D35] flex items-center gap-1.5 uppercase tracking-wider">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#173D35]" /> Detected Strengths
+                <div className="p-4 rounded-lg bg-surface-container-lowest border border-outline-variant/30 space-y-2">
+                  <span className="font-label-sm text-xs font-semibold text-primary flex items-center gap-1.5 uppercase tracking-wider">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-primary" /> Detected Strengths
                   </span>
-                  <ul className="space-y-1.5 text-[#6B726C] pl-4 list-disc">
+                  <ul className="space-y-1.5 text-on-surface-variant pl-4 list-disc font-body-sm">
                     {activeAnalysis.parsed.strengths.map((s, idx) => (
                       <li key={idx}>{s}</li>
                     ))}
                   </ul>
                 </div>
 
-                <div className="p-4 rounded-sm bg-white border border-[#E5E3DC] space-y-2">
-                  <span className="font-mono text-xs font-semibold text-[#173D35] flex items-center gap-1.5 uppercase tracking-wider">
-                    <Sparkles className="w-3.5 h-3.5 text-[#173D35]" /> Calibration Points
+                <div className="p-4 rounded-lg bg-surface-container-lowest border border-outline-variant/30 space-y-2">
+                  <span className="font-label-sm text-xs font-semibold text-primary flex items-center gap-1.5 uppercase tracking-wider">
+                    <Sparkles className="w-3.5 h-3.5 text-primary" /> Calibration Points
                   </span>
-                  <ul className="space-y-1.5 text-[#6B726C] pl-4 list-disc">
+                  <ul className="space-y-1.5 text-on-surface-variant pl-4 list-disc font-body-sm">
                     {activeAnalysis.parsed.suggestions.map((s, idx) => (
                       <li key={idx}>{s}</li>
                     ))}
@@ -569,8 +598,8 @@ export default function ResumeAnalyzer() {
               {activeAnalysis.parsed.improvedBullets.length > 0 && (
                 <div className="space-y-3 pt-2">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-serif text-[#20231F] flex items-center gap-2">
-                      <Sparkles className="w-4 h-4 text-[#173D35]" />
+                    <h3 className="font-headline-sm text-sm font-serif text-primary flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-primary" />
                       Suggested High-Impact Bullet Points (Ready to Copy)
                     </h3>
                   </div>
@@ -579,16 +608,16 @@ export default function ResumeAnalyzer() {
                     {activeAnalysis.parsed.improvedBullets.map((bullet, idx) => (
                       <div
                         key={idx}
-                        className="p-3.5 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC] flex items-start justify-between gap-3 text-xs leading-relaxed group"
+                        className="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant/30 flex items-start justify-between gap-3 text-xs leading-relaxed group"
                       >
-                        <p className="text-[#20231F]">{bullet}</p>
+                        <p className="text-on-surface font-body-sm">{bullet}</p>
                         <button
                           type="button"
                           onClick={() => handleCopyBullet(bullet, idx)}
-                          className="shrink-0 p-1.5 rounded-sm border border-[#E5E3DC] bg-white hover:bg-[#F7F5F0] text-[#6B726C] hover:text-[#20231F] transition-colors"
+                          className="shrink-0 p-1.5 rounded-md border border-outline-variant/40 bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
                           title="Copy to clipboard"
                         >
-                          {copiedBulletIdx === idx ? <Check className="w-3.5 h-3.5 text-[#173D35]" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedBulletIdx === idx ? <Check className="w-3.5 h-3.5 text-primary" /> : <Copy className="w-3.5 h-3.5" />}
                         </button>
                       </div>
                     ))}
@@ -597,13 +626,13 @@ export default function ResumeAnalyzer() {
               )}
             </div>
           ) : (
-            <div className="bg-white rounded-md p-12 text-center text-[#6B726C] space-y-4 border border-[#E5E3DC] shadow-xs">
-              <div className="w-12 h-12 rounded-sm bg-[#DCE7D9] text-[#173D35] flex items-center justify-center mx-auto">
+            <div className="bg-surface-container-lowest rounded-xl p-12 text-center text-on-surface-variant space-y-4 border border-outline-variant/30 shadow-sm">
+              <div className="w-12 h-12 rounded-xl bg-secondary-container text-primary flex items-center justify-center mx-auto border border-primary/20">
                 <FileText className="w-6 h-6" />
               </div>
               <div className="space-y-1 max-w-sm mx-auto">
-                <h3 className="text-sm font-serif text-[#20231F]">No Resume Analyzed Yet</h3>
-                <p className="text-xs leading-relaxed text-[#6B726C]">
+                <h3 className="font-headline-sm text-sm font-serif text-primary">No Resume Analyzed Yet</h3>
+                <p className="font-body-sm text-xs leading-relaxed text-on-surface-variant">
                   Paste your resume text or upload a PDF/DOCX file on the left to view your ATS compatibility score and bullet suggestions.
                 </p>
               </div>

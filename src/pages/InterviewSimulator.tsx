@@ -308,22 +308,32 @@ export default function InterviewSimulator() {
   }, [session, role]);
 
   return (
-    <div className="space-y-6 pb-12 max-w-5xl mx-auto selection:bg-[#DCE7D9] selection:text-[#173D35]">
-      {/* Top Header & Navigation */}
+    <div className="space-y-6 pb-12 max-w-5xl mx-auto selection:bg-secondary-container selection:text-primary font-body-md">
+      {/* Top Header & Navigation (Stitch Specification) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-serif text-[#20231F]">Interview Simulator</h1>
-          <p className="text-xs sm:text-sm text-[#6B726C] mt-0.5">
-            Real-time interactive technical, architectural, and behavioral mock rounds with instant evaluations.
+          <div className="flex items-center gap-2 mb-1">
+            <span className="w-2 h-2 rounded-full bg-primary-container" />
+            <span className="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-semibold">
+              Live Evaluation Environment
+            </span>
+          </div>
+          <h1 className="font-headline-lg text-2xl sm:text-3xl font-serif text-primary tracking-tight">
+            Interview Simulator
+          </h1>
+          <p className="font-body-sm text-xs sm:text-sm text-on-surface-variant mt-0.5">
+            Practice high-stakes scenarios with dynamic questions tailored to target roles.
           </p>
         </div>
 
-        <div className="flex rounded-sm bg-[#F7F5F0] p-1 border border-[#E5E3DC] text-xs font-medium w-fit">
+        <div className="flex rounded-lg bg-surface-container p-1 border border-outline-variant/30 text-xs font-medium w-fit">
           <button
             type="button"
             onClick={() => setPhase('setup')}
-            className={`px-3 py-1.5 rounded-sm transition-all ${
-              phase !== 'history' ? 'bg-white text-[#173D35] font-semibold border border-[#E5E3DC] shadow-xs' : 'text-[#6B726C] hover:text-[#20231F]'
+            className={`px-3 py-1.5 rounded-md transition-all cursor-pointer ${
+              phase !== 'history'
+                ? 'bg-surface-container-lowest text-primary font-semibold border border-outline-variant/40 shadow-xs'
+                : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
             Simulator
@@ -331,8 +341,10 @@ export default function InterviewSimulator() {
           <button
             type="button"
             onClick={() => setPhase('history')}
-            className={`px-3 py-1.5 rounded-sm transition-all flex items-center gap-1.5 ${
-              phase === 'history' ? 'bg-white text-[#173D35] font-semibold border border-[#E5E3DC] shadow-xs' : 'text-[#6B726C] hover:text-[#20231F]'
+            className={`px-3 py-1.5 rounded-md transition-all flex items-center gap-1.5 cursor-pointer ${
+              phase === 'history'
+                ? 'bg-surface-container-lowest text-primary font-semibold border border-outline-variant/40 shadow-xs'
+                : 'text-on-surface-variant hover:text-on-surface'
             }`}
           >
             <History className="w-3.5 h-3.5" />
@@ -343,16 +355,16 @@ export default function InterviewSimulator() {
 
       {/* PHASE 1: SETUP FORM */}
       {phase === 'setup' && (
-        <div className="bg-white rounded-md p-6 sm:p-8 border border-[#E5E3DC] space-y-7 shadow-xs">
+        <div className="bg-surface-container-lowest rounded-xl p-6 sm:p-8 border border-outline-variant/30 space-y-7 shadow-sm">
           {/* Transparency Disclaimer Banner */}
-          <div className="p-4 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC] flex items-start gap-3 text-xs leading-relaxed">
-            <Sparkles className="w-4 h-4 text-[#173D35] shrink-0 mt-0.5" />
+          <div className="p-4 rounded-lg bg-surface-container-low border border-outline-variant/20 flex items-start gap-3 text-xs leading-relaxed">
+            <Sparkles className="w-4 h-4 text-primary shrink-0 mt-0.5" />
             <div>
-              <span className="font-mono text-[11px] font-semibold text-[#173D35] uppercase tracking-wider block mb-0.5">
+              <span className="font-label-sm text-[11px] font-semibold text-primary uppercase tracking-wider block mb-0.5">
                 Dual-Engine Evaluation Architecture
               </span>
-              <p className="text-[#6B726C]">
-                Evaluations run via our domain-specific rubric engine testing keyword coverage, STAR structure, and technical depth. When a server AI provider is configured in <code className="text-[#173D35] font-mono">.env</code>, deep reasoning models provide supplemental conversational feedback with transparent source badges.
+              <p className="text-on-surface-variant font-body-sm">
+                Evaluations run via our domain-specific rubric engine testing keyword coverage, STAR structure, and technical depth. Deep reasoning models provide supplemental conversational feedback with transparent source verification.
               </p>
             </div>
           </div>
@@ -360,13 +372,13 @@ export default function InterviewSimulator() {
           <div className="grid sm:grid-cols-2 gap-6">
             {/* Target Job Role */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-mono font-medium text-[#6B726C] uppercase tracking-wider">
+              <label className="block font-label-md text-xs font-semibold text-on-surface">
                 Target Role
               </label>
               <select
                 value={role}
                 onChange={(e) => setRole(e.target.value)}
-                className="w-full rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] px-3.5 py-2.5 text-xs text-[#20231F] outline-none focus:border-[#173D35] focus:bg-white transition-colors"
+                className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-low px-3.5 py-2.5 text-xs text-on-surface outline-none focus:border-primary focus:bg-surface-container-lowest transition-colors"
               >
                 {roles.map((r) => (
                   <option key={r} value={r}>{r}</option>
@@ -376,7 +388,7 @@ export default function InterviewSimulator() {
 
             {/* Difficulty Level */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-mono font-medium text-[#6B726C] uppercase tracking-wider">
+              <label className="block font-label-md text-xs font-semibold text-on-surface">
                 Difficulty Tier
               </label>
               <div className="flex gap-2">
@@ -385,10 +397,10 @@ export default function InterviewSimulator() {
                     key={d}
                     type="button"
                     onClick={() => setDifficulty(d)}
-                    className={`flex-1 py-2 rounded-sm border text-xs font-medium capitalize transition-all cursor-pointer ${
+                    className={`flex-1 py-2.5 rounded-lg border text-xs font-semibold capitalize transition-all cursor-pointer ${
                       difficulty === d
-                        ? 'border-[#173D35] bg-[#173D35] text-white shadow-xs'
-                        : 'border-[#E5E3DC] bg-[#F7F5F0] hover:bg-white text-[#6B726C]'
+                        ? 'border-primary bg-primary text-on-primary shadow-xs'
+                        : 'border-outline-variant/40 bg-surface-container-low hover:bg-surface-container text-on-surface-variant'
                     }`}
                   >
                     {d}
@@ -399,13 +411,13 @@ export default function InterviewSimulator() {
 
             {/* Category */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-mono font-medium text-[#6B726C] uppercase tracking-wider">
+              <label className="block font-label-md text-xs font-semibold text-on-surface">
                 Round Category
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value as 'All-Around' | 'Technical' | 'Architecture' | 'Behavioral')}
-                className="w-full rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] px-3.5 py-2.5 text-xs text-[#20231F] outline-none focus:border-[#173D35] focus:bg-white transition-colors"
+                className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-low px-3.5 py-2.5 text-xs text-on-surface outline-none focus:border-primary focus:bg-surface-container-lowest transition-colors"
               >
                 <option value="All-Around">Comprehensive (Tech + Architecture + Behavioral)</option>
                 <option value="Technical">Pure Technical & Syntax Deep Dives</option>
@@ -416,7 +428,7 @@ export default function InterviewSimulator() {
 
             {/* Question count */}
             <div className="space-y-1.5">
-              <label className="block text-xs font-mono font-medium text-[#6B726C] uppercase tracking-wider">
+              <label className="block font-label-md text-xs font-semibold text-on-surface">
                 Question Count
               </label>
               <div className="flex gap-2">
@@ -425,10 +437,10 @@ export default function InterviewSimulator() {
                     key={count}
                     type="button"
                     onClick={() => setQuestionCount(count)}
-                    className={`flex-1 py-2 rounded-sm border text-xs font-mono font-semibold transition-all cursor-pointer ${
+                    className={`flex-1 py-2.5 rounded-lg border text-xs font-mono font-semibold transition-all cursor-pointer ${
                       questionCount === count
-                        ? 'border-[#173D35] bg-[#173D35] text-white shadow-xs'
-                        : 'border-[#E5E3DC] bg-[#F7F5F0] hover:bg-white text-[#6B726C]'
+                        ? 'border-primary bg-primary text-on-primary shadow-xs'
+                        : 'border-outline-variant/40 bg-surface-container-low hover:bg-surface-container text-on-surface-variant'
                     }`}
                   >
                     {count} Questions
@@ -438,13 +450,13 @@ export default function InterviewSimulator() {
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[#E5E3DC] flex justify-end">
+          <div className="pt-4 border-t border-outline-variant/20 flex justify-end">
             <button
               type="button"
               onClick={startInterview}
-              className="px-6 py-2.5 rounded-sm bg-[#173D35] text-white font-medium text-xs hover:bg-[#0F2923] transition-all flex items-center gap-2 shadow-xs cursor-pointer"
+              className="px-6 py-2.5 rounded-lg bg-primary text-on-primary font-semibold text-xs hover:bg-primary-container transition-all flex items-center gap-2 shadow-xs cursor-pointer"
             >
-              <Play className="w-3.5 h-3.5 fill-white" />
+              <Play className="w-3.5 h-3.5 fill-on-primary" />
               Launch Mock Interview Round
             </button>
           </div>
@@ -455,32 +467,36 @@ export default function InterviewSimulator() {
       {phase === 'interviewing' && session && (
         <div className="space-y-6">
           {/* Progress & Timer Bar */}
-          <div className="bg-white rounded-md p-4 sm:p-5 border border-[#E5E3DC] flex flex-wrap items-center justify-between gap-4 shadow-xs">
+          <div className="bg-surface-container-lowest rounded-xl p-4 sm:p-5 border border-outline-variant/30 flex flex-wrap items-center justify-between gap-4 shadow-sm">
             <div className="flex items-center gap-3">
-              <span className="w-8 h-8 rounded-sm bg-[#DCE7D9] text-[#173D35] flex items-center justify-center font-mono font-bold text-xs">
+              <span className="w-9 h-9 rounded-lg bg-secondary-container text-primary flex items-center justify-center font-mono font-bold text-xs border border-primary/20">
                 {session.currentQuestionIndex + 1}/{session.questions.length}
               </span>
               <div>
-                <span className="text-xs text-[#6B726C] font-mono">
+                <span className="text-xs text-on-surface-variant font-mono">
                   {session.role} ({session.difficulty})
                 </span>
-                <p className="text-xs font-semibold text-[#20231F]">
+                <p className="text-xs font-semibold text-on-surface font-sans">
                   Category: {session.questions[session.currentQuestionIndex]?.category}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-3">
-              <div className={`flex items-center gap-2 px-3 py-1.5 rounded-sm border text-xs font-mono font-bold ${
-                timeLeft < 30 ? 'border-[#C96F50] bg-[#C96F50]/10 text-[#C96F50] animate-pulse' : 'border-[#E5E3DC] bg-[#F7F5F0] text-[#20231F]'
-              }`}>
+              <div
+                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg border text-xs font-mono font-bold tabular-nums ${
+                  timeLeft < 30
+                    ? 'border-error bg-error-container/40 text-on-error-container animate-pulse'
+                    : 'border-outline-variant/40 bg-surface-container-low text-on-surface'
+                }`}
+              >
                 <Clock className="w-3.5 h-3.5" />
                 {Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}
               </div>
               <button
                 type="button"
                 onClick={() => setIsTimerRunning(!isTimerRunning)}
-                className="p-1.5 rounded-sm border border-[#E5E3DC] bg-white hover:bg-[#F7F5F0] text-[#6B726C]"
+                className="p-2 rounded-lg border border-outline-variant/40 bg-surface-container-lowest hover:bg-surface-container-low text-on-surface-variant cursor-pointer transition-colors"
                 title={isTimerRunning ? 'Pause timer' : 'Resume timer'}
               >
                 {isTimerRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
@@ -489,9 +505,9 @@ export default function InterviewSimulator() {
           </div>
 
           {/* Active Question Card */}
-          <div className="bg-white rounded-md p-6 sm:p-8 border border-[#E5E3DC] space-y-4 shadow-xs">
+          <div className="bg-surface-container-lowest rounded-xl p-6 sm:p-8 border border-outline-variant/30 space-y-4 shadow-sm">
             <div className="flex items-start justify-between gap-4">
-              <h2 className="text-base sm:text-lg font-serif text-[#20231F] leading-relaxed">
+              <h2 className="font-headline-sm text-base sm:text-lg font-serif text-primary leading-relaxed">
                 "{session.questions[session.currentQuestionIndex]?.text}"
               </h2>
             </div>
@@ -499,13 +515,13 @@ export default function InterviewSimulator() {
             {/* Answer Input Area */}
             <div className="space-y-2 pt-2">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-mono font-medium text-[#6B726C] uppercase tracking-wider">
-                  Your Answer
+                <label className="font-label-md text-xs font-semibold text-on-surface">
+                  Your Response
                 </label>
                 <button
                   type="button"
                   onClick={() => setCurrentAnswer(currentSampleAnswer)}
-                  className="text-xs font-mono text-[#173D35] hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+                  className="text-xs text-primary hover:underline font-semibold flex items-center gap-1 cursor-pointer"
                 >
                   <BookOpen className="w-3 h-3" />
                   Load Sample Answer
@@ -517,7 +533,7 @@ export default function InterviewSimulator() {
                 disabled={showFeedback || evaluating}
                 onChange={(e) => setCurrentAnswer(e.target.value)}
                 placeholder="Type your response here using the STAR method (Situation, Task, Action, Result), addressing trade-offs, architecture, and edge cases..."
-                className="w-full rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] p-4 text-xs outline-none focus:border-[#173D35] focus:bg-white text-[#20231F] leading-relaxed transition-colors disabled:opacity-75"
+                className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-low p-4 text-xs outline-none focus:border-primary focus:bg-surface-container-lowest text-on-surface leading-relaxed transition-colors disabled:opacity-75"
               />
             </div>
 
@@ -528,11 +544,11 @@ export default function InterviewSimulator() {
                   type="button"
                   disabled={evaluating || !currentAnswer.trim()}
                   onClick={submitAnswer}
-                  className="px-6 py-2.5 rounded-sm bg-[#173D35] text-white font-medium text-xs hover:bg-[#0F2923] transition-all flex items-center gap-2 shadow-xs disabled:opacity-50 cursor-pointer"
+                  className="px-6 py-2.5 rounded-lg bg-primary text-on-primary font-semibold text-xs hover:bg-primary-container transition-all flex items-center gap-2 shadow-xs disabled:opacity-50 cursor-pointer"
                 >
                   {evaluating ? (
                     <>
-                      <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <div className="w-3.5 h-3.5 border-2 border-on-primary border-t-transparent rounded-full animate-spin" />
                       Evaluating Technical Depth...
                     </>
                   ) : (
@@ -551,27 +567,31 @@ export default function InterviewSimulator() {
             <motion.div
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              className="bg-white rounded-md p-6 sm:p-8 border border-[#E5E3DC] space-y-6 shadow-xs"
+              className="bg-surface-container-lowest rounded-xl p-6 sm:p-8 border border-outline-variant/30 space-y-6 shadow-sm"
             >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#E5E3DC]">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-outline-variant/20">
                 <div className="flex items-center gap-3">
-                  <div className={`w-11 h-11 rounded-sm flex items-center justify-center font-mono font-bold text-base border ${
-                    currentEvaluation.score >= 80
-                      ? 'bg-[#DCE7D9] text-[#173D35] border-[#173D35]/20'
-                      : currentEvaluation.score >= 60
-                      ? 'bg-[#F7F5F0] text-[#173D35] border-[#E5E3DC]'
-                      : 'bg-[#C96F50]/10 text-[#C96F50] border-[#C96F50]/20'
-                  }`}>
+                  <div
+                    className={`w-12 h-12 rounded-lg flex items-center justify-center font-mono font-bold text-base border tabular-nums ${
+                      currentEvaluation.score >= 80
+                        ? 'bg-secondary-container text-primary border-primary/20'
+                        : currentEvaluation.score >= 60
+                        ? 'bg-surface-container-low text-primary border-outline-variant/40'
+                        : 'bg-tertiary-fixed/30 text-on-tertiary-fixed-variant border-tertiary/20'
+                    }`}
+                  >
                     {currentEvaluation.score}%
                   </div>
                   <div>
-                    <h3 className="font-serif text-[#20231F] text-base">Response Evaluation</h3>
+                    <h3 className="font-headline-sm text-base font-serif text-primary">Response Evaluation</h3>
                     <div className="flex items-center gap-2 mt-0.5">
-                      <span className={`text-[11px] font-mono px-2 py-0.5 rounded-sm ${
-                        currentEvaluation.isAiGenerated
-                          ? 'bg-[#DCE7D9] text-[#173D35] border border-[#173D35]/20 font-semibold'
-                          : 'bg-[#F7F5F0] text-[#6B726C] border border-[#E5E3DC]'
-                      }`}>
+                      <span
+                        className={`text-[11px] font-sans px-2.5 py-0.5 rounded-md ${
+                          currentEvaluation.isAiGenerated
+                            ? 'bg-secondary-container text-primary border border-primary/20 font-semibold'
+                            : 'bg-surface-container-low text-on-surface-variant border border-outline-variant/30'
+                        }`}
+                      >
                         {currentEvaluation.isAiGenerated
                           ? `Powered by AI (${currentEvaluation.provider || 'LLM'})`
                           : 'Semantic Rules Engine'}
@@ -583,7 +603,7 @@ export default function InterviewSimulator() {
                 <button
                   type="button"
                   onClick={nextQuestion}
-                  className="px-6 py-2.5 rounded-sm bg-[#173D35] text-white font-medium text-xs hover:bg-[#0F2923] transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer"
+                  className="px-6 py-2.5 rounded-lg bg-primary text-on-primary font-semibold text-xs hover:bg-primary-container transition-all flex items-center justify-center gap-2 shadow-xs cursor-pointer"
                 >
                   {session.currentQuestionIndex + 1 >= session.questions.length ? 'Finalize & View Full Report' : 'Next Question'}
                   <ChevronRight className="w-4 h-4" />
@@ -592,10 +612,10 @@ export default function InterviewSimulator() {
 
               {/* Assessment Text */}
               <div className="space-y-1.5 text-xs">
-                <span className="font-mono text-[11px] uppercase tracking-wider text-[#6B726C] font-semibold block">
+                <span className="font-label-sm uppercase tracking-wider text-secondary font-semibold block">
                   Assessment Diagnosis:
                 </span>
-                <p className="text-[#20231F] leading-relaxed bg-[#F7F5F0] p-4 rounded-sm border border-[#E5E3DC]">
+                <p className="text-on-surface leading-relaxed bg-surface-container-low p-4 rounded-lg border border-outline-variant/20 font-body-sm">
                   {currentEvaluation.feedback}
                 </p>
               </div>
@@ -603,14 +623,14 @@ export default function InterviewSimulator() {
               {/* Strengths & Weaknesses */}
               <div className="grid sm:grid-cols-2 gap-4">
                 {currentEvaluation.strengths?.length > 0 && (
-                  <div className="p-4 rounded-sm bg-white border border-[#E5E3DC] space-y-2">
-                    <span className="text-xs font-mono font-semibold text-[#173D35] uppercase tracking-wider block">
+                  <div className="p-4 rounded-lg bg-surface-container-lowest border border-outline-variant/30 space-y-2">
+                    <span className="font-label-sm text-xs font-semibold text-primary uppercase tracking-wider block">
                       Demonstrated Strengths
                     </span>
-                    <ul className="space-y-1 text-xs text-[#6B726C]">
+                    <ul className="space-y-1.5 text-xs text-on-surface-variant">
                       {currentEvaluation.strengths.map((s, idx) => (
                         <li key={idx} className="flex items-start gap-2">
-                          <Check className="w-3.5 h-3.5 text-[#173D35] shrink-0 mt-0.5" />
+                          <Check className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
                           <span>{s}</span>
                         </li>
                       ))}
@@ -619,14 +639,14 @@ export default function InterviewSimulator() {
                 )}
 
                 {currentEvaluation.suggestions?.length > 0 && (
-                  <div className="p-4 rounded-sm bg-white border border-[#E5E3DC] space-y-2">
-                    <span className="text-xs font-mono font-semibold text-[#C96F50] uppercase tracking-wider block">
+                  <div className="p-4 rounded-lg bg-surface-container-lowest border border-outline-variant/30 space-y-2">
+                    <span className="font-label-sm text-xs font-semibold text-on-tertiary-container uppercase tracking-wider block">
                       Recommended Improvements
                     </span>
-                    <ul className="space-y-1 text-xs text-[#6B726C]">
+                    <ul className="space-y-1.5 text-xs text-on-surface-variant">
                       {currentEvaluation.suggestions.map((s, idx) => (
                         <li key={idx} className="flex items-start gap-2">
-                          <ChevronRight className="w-3.5 h-3.5 text-[#C96F50] shrink-0 mt-0.5" />
+                          <ChevronRight className="w-3.5 h-3.5 text-on-tertiary-container shrink-0 mt-0.5" />
                           <span>{s}</span>
                         </li>
                       ))}
@@ -641,55 +661,57 @@ export default function InterviewSimulator() {
 
       {/* PHASE 3: COMPLETED REPORT */}
       {phase === 'completed' && session && (
-        <div className="bg-white rounded-md p-6 sm:p-8 border border-[#E5E3DC] space-y-8 shadow-xs">
+        <div className="bg-surface-container-lowest rounded-xl p-6 sm:p-8 border border-outline-variant/30 space-y-8 shadow-sm">
           <div className="text-center space-y-2">
-            <div className="w-12 h-12 rounded-sm bg-[#DCE7D9] text-[#173D35] flex items-center justify-center mx-auto mb-2">
+            <div className="w-12 h-12 rounded-xl bg-secondary-container text-primary flex items-center justify-center mx-auto mb-2 border border-primary/20">
               <Award className="w-6 h-6" />
             </div>
-            <h2 className="text-2xl font-serif text-[#20231F]">Simulation Round Complete</h2>
-            <p className="text-xs text-[#6B726C] max-w-md mx-auto">
+            <h2 className="font-headline-lg text-2xl font-serif text-primary">Simulation Round Complete</h2>
+            <p className="font-body-sm text-xs text-on-surface-variant max-w-md mx-auto">
               Your responses have been benchmarked and saved to your persistent CareerBoost profile.
             </p>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div className="p-4 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC] text-center space-y-1">
-              <span className="text-[10px] font-mono text-[#6B726C] uppercase font-medium">Final Score</span>
-              <div className="text-2xl font-bold font-mono text-[#173D35]">{session.totalScore}%</div>
-              <p className="text-[11px] text-[#6B726C]">{session.totalScore >= 75 ? 'Strong Candidate' : 'Developing'}</p>
+            <div className="p-4 rounded-lg bg-surface-container-low border border-outline-variant/20 text-center space-y-1">
+              <span className="text-[10px] font-mono text-on-surface-variant uppercase font-medium">Final Score</span>
+              <div className="text-2xl font-bold font-mono text-primary tabular-nums">{session.totalScore}%</div>
+              <p className="text-[11px] text-on-surface-variant">{session.totalScore >= 75 ? 'Strong Candidate' : 'Developing'}</p>
             </div>
 
-            <div className="p-4 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC] text-center space-y-1">
-              <span className="text-[10px] font-mono text-[#6B726C] uppercase font-medium">Questions</span>
-              <div className="text-2xl font-bold font-mono text-[#20231F]">{session.questions.length}</div>
-              <p className="text-[11px] text-[#6B726C]">All answered</p>
+            <div className="p-4 rounded-lg bg-surface-container-low border border-outline-variant/20 text-center space-y-1">
+              <span className="text-[10px] font-mono text-on-surface-variant uppercase font-medium">Questions</span>
+              <div className="text-2xl font-bold font-mono text-on-surface tabular-nums">{session.questions.length}</div>
+              <p className="text-[11px] text-on-surface-variant">All answered</p>
             </div>
 
-            <div className="p-4 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC] text-center space-y-1">
-              <span className="text-[10px] font-mono text-[#6B726C] uppercase font-medium">Difficulty</span>
-              <div className="text-2xl font-bold font-mono text-[#20231F] capitalize">{session.difficulty}</div>
-              <p className="text-[11px] text-[#6B726C]">{session.role}</p>
+            <div className="p-4 rounded-lg bg-surface-container-low border border-outline-variant/20 text-center space-y-1">
+              <span className="text-[10px] font-mono text-on-surface-variant uppercase font-medium">Difficulty</span>
+              <div className="text-2xl font-bold font-sans text-on-surface capitalize">{session.difficulty}</div>
+              <p className="text-[11px] text-on-surface-variant">{session.role}</p>
             </div>
 
-            <div className="p-4 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC] text-center space-y-1">
-              <span className="text-[10px] font-mono text-[#6B726C] uppercase font-medium">XP Earned</span>
-              <div className="text-2xl font-bold font-mono text-[#173D35]">+80 XP</div>
-              <p className="text-[11px] text-[#6B726C]">Persisted in Supabase</p>
+            <div className="p-4 rounded-lg bg-surface-container-low border border-outline-variant/20 text-center space-y-1">
+              <span className="text-[10px] font-mono text-on-surface-variant uppercase font-medium">XP Earned</span>
+              <div className="text-2xl font-bold font-mono text-primary tabular-nums">+80 XP</div>
+              <p className="text-[11px] text-on-surface-variant">Persisted in Supabase</p>
             </div>
           </div>
 
           {/* Breakdown per question */}
           <div className="space-y-4">
-            <h3 className="text-sm font-serif text-[#20231F]">Question-by-Question Evaluation Breakdown</h3>
+            <h3 className="font-headline-sm text-base font-serif text-primary">
+              Question-by-Question Evaluation Breakdown
+            </h3>
             <div className="space-y-3">
               {session.questions.map((q, idx) => (
-                <div key={q.id} className="p-4 rounded-sm bg-white border border-[#E5E3DC] space-y-2">
+                <div key={q.id} className="p-4 rounded-lg bg-surface-container-lowest border border-outline-variant/30 space-y-2">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-mono text-[#173D35] font-semibold">Q{idx + 1}: {q.category}</span>
-                    <span className="font-mono font-bold text-[#20231F]">{session.scores[idx]}% Score</span>
+                    <span className="font-mono text-primary font-semibold">Q{idx + 1}: {q.category}</span>
+                    <span className="font-mono font-bold text-on-surface tabular-nums">{session.scores[idx]}% Score</span>
                   </div>
-                  <p className="text-xs text-[#20231F] font-medium">{q.text}</p>
-                  <p className="text-xs text-[#6B726C] bg-[#F7F5F0] p-2.5 rounded-sm border border-[#E5E3DC]">
+                  <p className="text-xs text-on-surface font-medium">{q.text}</p>
+                  <p className="text-xs text-on-surface-variant bg-surface-container-low p-3 rounded-lg border border-outline-variant/20 leading-relaxed font-body-sm">
                     {session.feedbacks[idx] || 'Answer recorded.'}
                   </p>
                 </div>
@@ -697,18 +719,18 @@ export default function InterviewSimulator() {
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-[#E5E3DC]">
+          <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-outline-variant/20">
             <button
               type="button"
               onClick={restartInterview}
-              className="flex-1 py-2.5 rounded-sm bg-[#173D35] text-white font-medium text-xs hover:bg-[#0F2923] flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs"
+              className="flex-1 py-2.5 rounded-lg bg-primary text-on-primary font-semibold text-xs hover:bg-primary-container flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-xs"
             >
               <RotateCcw className="w-4 h-4" /> Start Another Interview
             </button>
             <button
               type="button"
               onClick={() => setPhase('history')}
-              className="px-5 py-2.5 rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] hover:bg-white text-[#20231F] font-mono text-xs transition-colors cursor-pointer"
+              className="px-5 py-2.5 rounded-lg border border-outline-variant/40 bg-surface-container-low hover:bg-surface-container text-on-surface font-medium text-xs transition-colors cursor-pointer"
             >
               View All History
             </button>
@@ -718,13 +740,15 @@ export default function InterviewSimulator() {
 
       {/* PHASE 4: PAST HISTORY VIEW */}
       {phase === 'history' && (
-        <div className="bg-white rounded-md p-6 sm:p-8 border border-[#E5E3DC] space-y-6 shadow-xs">
+        <div className="bg-surface-container-lowest rounded-xl p-6 sm:p-8 border border-outline-variant/30 space-y-6 shadow-sm">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-serif text-[#20231F]">Completed Interview Sessions ({pastInterviews.length})</h2>
+            <h2 className="font-headline-sm text-base font-serif text-primary">
+              Completed Interview Sessions ({pastInterviews.length})
+            </h2>
             <button
               type="button"
               onClick={() => setPhase('setup')}
-              className="text-xs font-mono text-[#173D35] hover:underline cursor-pointer"
+              className="text-xs text-primary font-semibold hover:underline cursor-pointer"
             >
               + Start New Simulation
             </button>
@@ -732,16 +756,16 @@ export default function InterviewSimulator() {
 
           {loadingHistory ? (
             <div className="flex justify-center py-12">
-              <div className="w-6 h-6 border-2 border-[#173D35] border-t-transparent rounded-full animate-spin" />
+              <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
             </div>
           ) : pastInterviews.length === 0 ? (
-            <div className="py-12 text-center text-[#6B726C] space-y-2">
-              <History className="w-8 h-8 text-[#173D35]/40 mx-auto" />
-              <p className="text-xs">No completed interview sessions recorded yet.</p>
+            <div className="py-12 text-center text-on-surface-variant space-y-2">
+              <History className="w-8 h-8 text-outline mx-auto" />
+              <p className="text-xs font-medium">No completed interview sessions recorded yet.</p>
               <button
                 type="button"
                 onClick={() => setPhase('setup')}
-                className="text-xs font-mono text-[#173D35] font-semibold hover:underline cursor-pointer"
+                className="text-xs text-primary font-semibold hover:underline cursor-pointer"
               >
                 Take your first interview round →
               </button>
@@ -753,46 +777,48 @@ export default function InterviewSimulator() {
                 return (
                   <div
                     key={item.id}
-                    className="p-5 rounded-sm bg-white border border-[#E5E3DC] space-y-3 hover:border-[#173D35] transition-colors"
+                    className="p-5 rounded-lg bg-surface-container-lowest border border-outline-variant/30 space-y-3 hover:border-primary/40 transition-colors shadow-2xs"
                   >
                     <div className="flex items-start justify-between cursor-pointer" onClick={() => setExpandedInterviewId(isExpanded ? null : item.id)}>
                       <div>
-                        <h3 className="font-serif text-[#20231F] text-base">{item.role}</h3>
-                        <div className="flex items-center gap-2 text-xs text-[#6B726C] mt-0.5 font-mono">
+                        <h3 className="font-headline-sm text-base font-serif text-primary">{item.role}</h3>
+                        <div className="flex items-center gap-2 text-xs text-on-surface-variant mt-0.5 font-mono">
                           <span className="capitalize">{item.difficulty} Level</span>
                           <span>•</span>
                           <span>{new Date(item.created_at || '').toLocaleDateString()}</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="text-base font-mono font-bold text-[#173D35] px-2.5 py-0.5 rounded-sm bg-[#DCE7D9] border border-[#173D35]/15">
+                        <span className="text-sm font-mono font-bold text-primary px-2.5 py-0.5 rounded-md bg-secondary-container border border-primary/20 tabular-nums">
                           {item.score}%
                         </span>
-                        {isExpanded ? <ChevronUp className="w-4 h-4 text-[#6B726C]" /> : <ChevronDown className="w-4 h-4 text-[#6B726C]" />}
+                        {isExpanded ? <ChevronUp className="w-4 h-4 text-on-surface-variant" /> : <ChevronDown className="w-4 h-4 text-on-surface-variant" />}
                       </div>
                     </div>
 
                     {item.summary && (
-                      <p className="text-xs text-[#6B726C] italic line-clamp-2">
+                      <p className="text-xs text-on-surface-variant italic line-clamp-2 font-serif">
                         "{item.summary}"
                       </p>
                     )}
 
                     {isExpanded && Array.isArray(item.questions) && item.questions.length > 0 && (
-                      <div className="pt-3 border-t border-[#E5E3DC] space-y-3">
-                        <span className="text-[11px] font-mono text-[#6B726C] uppercase tracking-wider block">Question & Answer Review:</span>
+                      <div className="pt-3 border-t border-outline-variant/20 space-y-3">
+                        <span className="font-label-sm text-[11px] text-secondary uppercase tracking-wider block font-semibold">
+                          Question & Answer Review:
+                        </span>
                         {item.questions.map((q: unknown, qIdx: number) => {
                           const questionText = typeof q === 'object' && q !== null && 'text' in q ? String((q as { text?: unknown }).text || '') : String(q);
                           const feedbackText = item.feedbacks && item.feedbacks[qIdx] ? String(item.feedbacks[qIdx]) : null;
                           return (
-                            <div key={qIdx} className="p-3.5 rounded-sm bg-[#F7F5F0] border border-[#E5E3DC] space-y-1.5 text-xs">
-                              <span className="font-mono text-[#173D35] font-semibold block">Q{qIdx + 1}: {questionText}</span>
-                              <div className="text-[#20231F]">
-                                <span className="font-mono text-[#6B726C]">Answer: </span>
+                            <div key={qIdx} className="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant/20 space-y-1.5 text-xs">
+                              <span className="font-mono text-primary font-semibold block">Q{qIdx + 1}: {questionText}</span>
+                              <div className="text-on-surface font-body-sm">
+                                <span className="font-mono text-on-surface-variant">Answer: </span>
                                 <span>{String(item.answers?.[qIdx] || 'No answer recorded')}</span>
                               </div>
                               {feedbackText ? (
-                                <div className="text-[#6B726C] pt-1 border-t border-[#E5E3DC]">
+                                <div className="text-on-surface-variant pt-1 border-t border-outline-variant/20 font-body-sm">
                                   <span className="font-mono">Feedback: </span>
                                   <span>{feedbackText}</span>
                                 </div>

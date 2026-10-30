@@ -8,7 +8,8 @@ import {
   Globe,
   ArrowRight,
   CheckCircle2,
-  Clock
+  Clock,
+  Sparkles
 } from 'lucide-react';
 import {
   LineChart,
@@ -129,14 +130,14 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div className="space-y-6 animate-pulse max-w-5xl mx-auto">
-        <div className="h-16 bg-white border border-[#E5E3DC] rounded-sm" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-28 bg-white border border-[#E5E3DC] rounded-sm" />
+      <div className="space-y-6 animate-pulse max-w-6xl mx-auto py-4">
+        <div className="h-20 bg-surface-container-lowest border border-outline-variant/30 rounded-xl" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          {[1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="h-32 bg-surface-container-lowest border border-outline-variant/30 rounded-xl" />
           ))}
         </div>
-        <div className="h-64 bg-white border border-[#E5E3DC] rounded-sm" />
+        <div className="h-72 bg-surface-container-lowest border border-outline-variant/30 rounded-xl" />
       </div>
     );
   }
@@ -152,7 +153,7 @@ export default function Dashboard() {
     if (resumes.length === 0) {
       return {
         title: 'Run your initial Resume ATS Benchmark',
-        description: 'Upload your resume to extract your tech stack and uncover high-frequency skill gaps.',
+        description: 'Upload your resume to audit qualification alignment and surface high-frequency skill gaps.',
         cta: 'Scan Resume',
         link: '/resume',
         icon: FileText,
@@ -161,7 +162,7 @@ export default function Dashboard() {
     if (interviews.length === 0) {
       return {
         title: 'Complete your first timed Mock Interview',
-        description: `Practice 3 realistic questions for ${targetRole} with instant STAR feedback.`,
+        description: `Practice 3 realistic scenarios for ${targetRole} with instant STAR feedback.`,
         cta: 'Start Mock Interview',
         link: '/interview',
         icon: Mic,
@@ -219,44 +220,51 @@ export default function Dashboard() {
     }));
 
   return (
-    <div className="space-y-6 pb-12 max-w-5xl mx-auto selection:bg-[#DCE7D9] selection:text-[#173D35]">
-      {/* 1. Header & Primary Recommended Action */}
-      <div className="bg-white rounded-md border border-[#E5E3DC] p-6 sm:p-7 space-y-6 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E5E3DC] pb-5">
-          <div className="space-y-1">
-            <span className="px-2.5 py-0.5 rounded-sm bg-[#DCE7D9] text-[#173D35] font-mono text-[11px] font-semibold uppercase tracking-wider inline-block">
-              Workspace Overview
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-serif text-[#20231F]">
+    <div className="space-y-6 pb-12 max-w-6xl mx-auto selection:bg-secondary-container selection:text-primary font-body-md">
+      {/* 1. Header & Primary Recommended Action (Stitch Editorial Card) */}
+      <div className="bg-surface-container-lowest rounded-xl border border-outline-variant/30 p-6 sm:p-8 space-y-6 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-outline-variant/20 pb-6">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-primary-container" />
+              <span className="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-semibold">
+                Executive Workspace Overview
+              </span>
+            </div>
+            <h1 className="font-headline-lg text-2xl sm:text-3xl font-serif text-primary tracking-tight">
               Welcome back, {displayName}.
             </h1>
-            <p className="text-xs sm:text-sm text-[#6B726C]">
-              Target Track: <span className="font-semibold text-[#20231F]">{targetRole}</span> • Level {stats.level} ({stats.xp} XP)
+            <p className="font-body-sm text-xs sm:text-sm text-on-surface-variant">
+              Target Track: <span className="font-semibold text-on-surface">{targetRole}</span> · Level {stats.level} ({stats.xp} XP)
             </p>
           </div>
 
           <Link
             to="/settings"
-            className="text-xs font-mono text-[#6B726C] hover:text-[#173D35] self-start sm:self-auto py-1.5 px-3 rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] hover:bg-white transition-colors"
+            className="font-label-md text-xs text-on-surface-variant hover:text-primary self-start sm:self-auto py-2 px-3.5 rounded-lg border border-outline-variant/40 bg-surface-container-low hover:bg-surface-container transition-colors inline-flex items-center gap-1.5"
           >
-            Edit Preferences →
+            <span>Edit Target Track</span>
+            <span>→</span>
           </Link>
         </div>
 
         {/* Highlighted Next Action Banner */}
-        <div className="rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-sm bg-[#173D35] text-white flex items-center justify-center shrink-0">
+        <div className="rounded-xl border border-outline-variant/30 bg-surface-container-low/70 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <div className="w-10 h-10 rounded-lg bg-primary-container text-on-primary flex items-center justify-center shrink-0 shadow-xs">
               <NextActionIcon className="w-5 h-5" />
             </div>
             <div className="space-y-0.5">
-              <span className="text-[10px] font-mono uppercase tracking-wider font-semibold text-[#173D35]">
-                Next Recommended Step
-              </span>
-              <h2 className="text-base font-serif text-[#20231F]">
+              <div className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-none rotate-45 bg-on-tertiary-container" />
+                <span className="font-label-sm text-[11px] uppercase tracking-wider font-semibold text-on-tertiary-container">
+                  Next Priority Action
+                </span>
+              </div>
+              <h2 className="font-headline-sm text-lg font-serif text-primary">
                 {nextAction.title}
               </h2>
-              <p className="text-xs text-[#6B726C] max-w-xl">
+              <p className="font-body-sm text-xs text-on-surface-variant max-w-xl leading-relaxed">
                 {nextAction.description}
               </p>
             </div>
@@ -264,136 +272,136 @@ export default function Dashboard() {
 
           <Link
             to={nextAction.link}
-            className="px-4 py-2 rounded-sm bg-[#173D35] text-white text-xs font-medium hover:bg-[#0F2923] transition-all shadow-xs inline-flex items-center justify-center gap-1.5 shrink-0"
+            className="px-5 py-2.5 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container transition-all shadow-xs inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
           >
-            {nextAction.cta}
+            <span>{nextAction.cta}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
       </div>
 
-      {/* 2. Quick Access to Core Tools */}
+      {/* 2. Quick Access to 5 Core Tools (Matching Stitch Grid Module Styling) */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-mono uppercase tracking-wider text-[#6B726C] font-semibold">
-            Core Instruments
+          <span className="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-semibold">
+            Functional Modules
           </span>
-          <span className="text-xs font-mono text-[#6B726C]">
+          <span className="font-label-sm text-xs text-on-surface-variant font-mono">
             5 Modules Integrated
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          {/* Tool 1 */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
+          {/* Tool 1: Job Matcher */}
           <Link
-            to="/resume"
-            className="bg-white rounded-md p-4 border border-[#E5E3DC] hover:border-[#173D35] transition-colors flex flex-col justify-between space-y-3 group shadow-xs"
+            to="/jobs"
+            className="bg-surface-container-lowest rounded-xl p-5 border border-outline-variant/30 hover:border-primary/40 transition-colors flex flex-col justify-between space-y-4 group shadow-xs"
           >
-            <div className="w-8 h-8 rounded-sm bg-[#DCE7D9] text-[#173D35] flex items-center justify-center">
-              <FileText className="w-4 h-4" />
+            <div className="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center text-primary-container">
+              <Crosshair className="w-4 h-4" />
             </div>
             <div>
-              <div className="font-serif text-sm text-[#20231F] group-hover:text-[#173D35] transition-colors">
-                Resume Analyzer
+              <div className="font-headline-sm text-sm text-primary group-hover:text-primary-container font-serif transition-colors">
+                Job Matcher
               </div>
-              <p className="text-[11px] font-mono text-[#6B726C] mt-0.5">
-                {resumes.length === 0 ? 'Not yet scanned' : `${resumes.length} recorded`}
+              <p className="font-mono text-[11px] text-on-surface-variant mt-1">
+                {savedJobs.length === 0 ? 'Explore positions' : `${savedJobs.length} saved roles`}
               </p>
             </div>
           </Link>
 
-          {/* Tool 2 */}
+          {/* Tool 2: Interview Simulator */}
           <Link
             to="/interview"
-            className="bg-white rounded-md p-4 border border-[#E5E3DC] hover:border-[#173D35] transition-colors flex flex-col justify-between space-y-3 group shadow-xs"
+            className="bg-surface-container-lowest rounded-xl p-5 border border-outline-variant/30 hover:border-primary/40 transition-colors flex flex-col justify-between space-y-4 group shadow-xs"
           >
-            <div className="w-8 h-8 rounded-sm bg-[#DCE7D9] text-[#173D35] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center text-primary-container">
               <Mic className="w-4 h-4" />
             </div>
             <div>
-              <div className="font-serif text-sm text-[#20231F] group-hover:text-[#173D35] transition-colors">
+              <div className="font-headline-sm text-sm text-primary group-hover:text-primary-container font-serif transition-colors">
                 Interview Simulator
               </div>
-              <p className="text-[11px] font-mono text-[#6B726C] mt-0.5">
+              <p className="font-mono text-[11px] text-on-surface-variant mt-1">
                 {interviews.length === 0 ? '0 completed' : `${interviews.length} completed`}
               </p>
             </div>
           </Link>
 
-          {/* Tool 3 */}
+          {/* Tool 3: Resume Analyzer */}
           <Link
-            to="/jobs"
-            className="bg-white rounded-md p-4 border border-[#E5E3DC] hover:border-[#173D35] transition-colors flex flex-col justify-between space-y-3 group shadow-xs"
+            to="/resume"
+            className="bg-surface-container-lowest rounded-xl p-5 border border-outline-variant/30 hover:border-primary/40 transition-colors flex flex-col justify-between space-y-4 group shadow-xs"
           >
-            <div className="w-8 h-8 rounded-sm bg-[#DCE7D9] text-[#173D35] flex items-center justify-center">
-              <Crosshair className="w-4 h-4" />
+            <div className="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center text-primary-container">
+              <FileText className="w-4 h-4" />
             </div>
             <div>
-              <div className="font-serif text-sm text-[#20231F] group-hover:text-[#173D35] transition-colors">
-                Job Matcher
+              <div className="font-headline-sm text-sm text-primary group-hover:text-primary-container font-serif transition-colors">
+                Resume Analyzer
               </div>
-              <p className="text-[11px] font-mono text-[#6B726C] mt-0.5">
-                {savedJobs.length === 0 ? 'Browse positions' : `${savedJobs.length} saved`}
+              <p className="font-mono text-[11px] text-on-surface-variant mt-1">
+                {resumes.length === 0 ? 'Not yet scanned' : `${resumes.length} recorded`}
               </p>
             </div>
           </Link>
 
-          {/* Tool 4 */}
+          {/* Tool 4: Portfolio Builder */}
+          <Link
+            to="/portfolio"
+            className="bg-surface-container-lowest rounded-xl p-5 border border-outline-variant/30 hover:border-primary/40 transition-colors flex flex-col justify-between space-y-4 group shadow-xs"
+          >
+            <div className="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center text-primary-container">
+              <Globe className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="font-headline-sm text-sm text-primary group-hover:text-primary-container font-serif transition-colors">
+                Portfolio Builder
+              </div>
+              <p className="font-mono text-[11px] text-on-surface-variant mt-1">
+                Ready to deploy
+              </p>
+            </div>
+          </Link>
+
+          {/* Tool 5: Career Roadmap */}
           <Link
             to="/roadmap"
-            className="bg-white rounded-md p-4 border border-[#E5E3DC] hover:border-[#173D35] transition-colors flex flex-col justify-between space-y-3 group shadow-xs"
+            className="bg-surface-container-lowest rounded-xl p-5 border border-outline-variant/30 hover:border-primary/40 transition-colors flex flex-col justify-between space-y-4 group col-span-2 sm:col-span-1 shadow-xs"
           >
-            <div className="w-8 h-8 rounded-sm bg-[#DCE7D9] text-[#173D35] flex items-center justify-center">
+            <div className="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center text-primary-container">
               <Compass className="w-4 h-4" />
             </div>
             <div>
-              <div className="font-serif text-sm text-[#20231F] group-hover:text-[#173D35] transition-colors">
+              <div className="font-headline-sm text-sm text-primary group-hover:text-primary-container font-serif transition-colors">
                 Career Roadmap
               </div>
-              <p className="text-[11px] font-mono text-[#6B726C] mt-0.5">
+              <p className="font-mono text-[11px] text-on-surface-variant mt-1">
                 {roadmaps.length > 0
                   ? `${roadmaps.length} active roadmap${roadmaps.length > 1 ? 's' : ''}`
                   : `${progress?.completed_skills?.length || 0} skills verified`}
               </p>
             </div>
           </Link>
-
-          {/* Tool 5 */}
-          <Link
-            to="/portfolio"
-            className="bg-white rounded-md p-4 border border-[#E5E3DC] hover:border-[#173D35] transition-colors flex flex-col justify-between space-y-3 group col-span-2 sm:col-span-1 shadow-xs"
-          >
-            <div className="w-8 h-8 rounded-sm bg-[#DCE7D9] text-[#173D35] flex items-center justify-center">
-              <Globe className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="font-serif text-sm text-[#20231F] group-hover:text-[#173D35] transition-colors">
-                Portfolio Builder
-              </div>
-              <p className="text-[11px] font-mono text-[#6B726C] mt-0.5">
-                Ready to deploy
-              </p>
-            </div>
-          </Link>
         </div>
       </div>
 
-      {/* 3. Analytics & Recent Activity Grid */}
+      {/* 3. Analytics & Recent Activity Grid (Swiss 7/5 Asymmetrical Split) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Real Progress or Clean Setup Guide */}
-        <div className="lg:col-span-7 bg-white rounded-md border border-[#E5E3DC] p-6 space-y-4 shadow-xs">
+        {/* Left Column: Progress or Checklist */}
+        <div className="lg:col-span-7 bg-surface-container-lowest rounded-xl border border-outline-variant/30 p-6 sm:p-7 space-y-4 shadow-sm">
           {hasRealTrend ? (
             <>
-              <div className="flex items-center justify-between border-b border-[#E5E3DC] pb-3">
+              <div className="flex items-center justify-between border-b border-outline-variant/20 pb-4">
                 <div>
-                  <h3 className="font-serif text-base text-[#20231F]">
+                  <h3 className="font-headline-sm text-base text-primary font-serif">
                     ATS Score Trajectory
                   </h3>
-                  <p className="text-xs text-[#6B726C]">
+                  <p className="font-body-sm text-xs text-on-surface-variant">
                     Progression across your {resumes.length} uploaded revisions
                   </p>
                 </div>
-                <span className="text-xs font-mono font-bold text-[#173D35]">
+                <span className="font-mono text-xs font-bold text-primary bg-secondary-container px-2.5 py-1 rounded">
                   Latest: {resumes[0]?.ats_score}%
                 </span>
               </div>
@@ -401,38 +409,38 @@ export default function Dashboard() {
               <div className="h-[220px] w-full pt-2">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={realTrendData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E5E3DC" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e1e3dd" />
                     <XAxis
                       dataKey="name"
-                      stroke="#6B726C"
+                      stroke="#717976"
                       className="text-xs font-mono"
                       tickLine={false}
-                      axisLine={{ stroke: '#E5E3DC' }}
+                      axisLine={{ stroke: '#e1e3dd' }}
                     />
                     <YAxis
-                      stroke="#6B726C"
+                      stroke="#717976"
                       className="text-xs font-mono"
                       domain={[0, 100]}
                       tickLine={false}
-                      axisLine={{ stroke: '#E5E3DC' }}
+                      axisLine={{ stroke: '#e1e3dd' }}
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: '#FFFFFF',
-                        borderColor: '#E5E3DC',
-                        borderRadius: '4px',
-                        color: '#20231F',
+                        backgroundColor: '#ffffff',
+                        borderColor: '#c0c8c5',
+                        borderRadius: '6px',
+                        color: '#191c19',
                         fontSize: '12px',
                         fontFamily: 'monospace',
-                        boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
+                        boxShadow: '0 2px 4px rgba(32, 35, 31, 0.04)',
                       }}
                     />
                     <Line
                       type="monotone"
                       dataKey="score"
-                      stroke="#173D35"
-                      strokeWidth={2}
-                      dot={{ r: 4, fill: '#173D35' }}
+                      stroke="#173d35"
+                      strokeWidth={2.5}
+                      dot={{ r: 4, fill: '#173d35' }}
                       activeDot={{ r: 6 }}
                     />
                   </LineChart>
@@ -441,46 +449,58 @@ export default function Dashboard() {
             </>
           ) : (
             <div className="space-y-4">
-              <div className="border-b border-[#E5E3DC] pb-3">
-                <h3 className="font-serif text-base text-[#20231F]">
+              <div className="border-b border-outline-variant/20 pb-4">
+                <h3 className="font-headline-sm text-base text-primary font-serif">
                   Getting Started Checklist
                 </h3>
-                <p className="text-xs text-[#6B726C]">
-                  Follow the structured sequence to build your verified application profile
+                <p className="font-body-sm text-xs text-on-surface-variant">
+                  Follow the structured protocol to build your verified application profile
                 </p>
               </div>
 
               <div className="space-y-2.5">
-                <div className={`p-3.5 rounded-sm border flex items-center justify-between text-xs ${
-                  resumes.length > 0 ? 'bg-[#F7F5F0] border-[#E5E3DC] text-[#6B726C]' : 'bg-white border-[#173D35]/30 text-[#20231F]'
-                }`}>
-                  <div className="flex items-center gap-2.5">
-                    <CheckCircle2 className={`w-4 h-4 ${resumes.length > 0 ? 'text-[#173D35]' : 'text-[#6B726C]'}`} />
+                <div
+                  className={`p-4 rounded-lg border flex items-center justify-between text-xs ${
+                    resumes.length > 0
+                      ? 'bg-surface-container-low border-outline-variant/30 text-on-surface-variant'
+                      : 'bg-surface-container-lowest border-primary/30 text-on-surface'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <CheckCircle2
+                      className={`w-4 h-4 ${resumes.length > 0 ? 'text-primary' : 'text-on-surface-variant'}`}
+                    />
                     <span className="font-medium">1. Scan & Benchmark Resume</span>
                   </div>
-                  <Link to="/resume" className="text-xs font-semibold text-[#173D35] hover:underline">
+                  <Link to="/resume" className="text-xs font-semibold text-primary hover:underline">
                     {resumes.length > 0 ? 'View' : 'Start →'}
                   </Link>
                 </div>
 
-                <div className={`p-3.5 rounded-sm border flex items-center justify-between text-xs ${
-                  interviews.length > 0 ? 'bg-[#F7F5F0] border-[#E5E3DC] text-[#6B726C]' : 'bg-white border-[#E5E3DC] text-[#20231F]'
-                }`}>
-                  <div className="flex items-center gap-2.5">
-                    <CheckCircle2 className={`w-4 h-4 ${interviews.length > 0 ? 'text-[#173D35]' : 'text-[#6B726C]'}`} />
+                <div
+                  className={`p-4 rounded-lg border flex items-center justify-between text-xs ${
+                    interviews.length > 0
+                      ? 'bg-surface-container-low border-outline-variant/30 text-on-surface-variant'
+                      : 'bg-surface-container-lowest border-outline-variant/30 text-on-surface'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <CheckCircle2
+                      className={`w-4 h-4 ${interviews.length > 0 ? 'text-primary' : 'text-on-surface-variant'}`}
+                    />
                     <span className="font-medium">2. Complete 1 Mock Interview Session</span>
                   </div>
-                  <Link to="/interview" className="text-xs font-semibold text-[#173D35] hover:underline">
+                  <Link to="/interview" className="text-xs font-semibold text-primary hover:underline">
                     {interviews.length > 0 ? 'View' : 'Start →'}
                   </Link>
                 </div>
 
-                <div className="p-3.5 rounded-sm border border-[#E5E3DC] bg-white flex items-center justify-between text-xs text-[#20231F]">
-                  <div className="flex items-center gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-[#6B726C]" />
+                <div className="p-4 rounded-lg border border-outline-variant/30 bg-surface-container-lowest flex items-center justify-between text-xs text-on-surface">
+                  <div className="flex items-center gap-3">
+                    <CheckCircle2 className="w-4 h-4 text-on-surface-variant" />
                     <span className="font-medium">3. Publish Verified Recruiter Portfolio</span>
                   </div>
-                  <Link to="/portfolio" className="text-xs font-semibold text-[#173D35] hover:underline">
+                  <Link to="/portfolio" className="text-xs font-semibold text-primary hover:underline">
                     Build →
                   </Link>
                 </div>
@@ -490,12 +510,12 @@ export default function Dashboard() {
         </div>
 
         {/* Right Column: Genuine Activity Feed */}
-        <div className="lg:col-span-5 bg-white rounded-md border border-[#E5E3DC] p-6 flex flex-col space-y-4 shadow-xs">
-          <div className="flex items-center justify-between border-b border-[#E5E3DC] pb-3">
-            <h3 className="font-serif text-base text-[#20231F]">
+        <div className="lg:col-span-5 bg-surface-container-lowest rounded-xl border border-outline-variant/30 p-6 sm:p-7 flex flex-col space-y-4 shadow-sm">
+          <div className="flex items-center justify-between border-b border-outline-variant/20 pb-4">
+            <h3 className="font-headline-sm text-base text-primary font-serif">
               Recent Activity
             </h3>
-            <span className="text-xs font-mono text-[#6B726C]">
+            <span className="font-mono text-xs text-on-surface-variant">
               {timelineItems.length} records
             </span>
           </div>
@@ -506,36 +526,36 @@ export default function Dashboard() {
                 <Link
                   key={item.id}
                   to={item.link}
-                  className="flex items-start justify-between gap-3 p-3 rounded-sm border border-[#E5E3DC] bg-[#F7F5F0] hover:bg-white transition-colors group"
+                  className="flex items-start justify-between gap-3 p-3.5 rounded-lg border border-outline-variant/30 bg-surface-container-low hover:bg-surface-container-lowest transition-colors group"
                 >
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <div className="w-6 h-6 rounded-sm bg-white border border-[#E5E3DC] flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="w-7 h-7 rounded-md bg-surface-container-lowest border border-outline-variant/30 flex items-center justify-center shrink-0 mt-0.5">
                       {item.type === 'resume' ? (
-                        <FileText className="w-3.5 h-3.5 text-[#173D35]" />
+                        <FileText className="w-3.5 h-3.5 text-primary" />
                       ) : (
-                        <Mic className="w-3.5 h-3.5 text-[#173D35]" />
+                        <Mic className="w-3.5 h-3.5 text-primary" />
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-xs font-medium text-[#20231F] truncate group-hover:text-[#173D35] transition-colors">
+                      <p className="text-xs font-medium text-on-surface truncate group-hover:text-primary transition-colors">
                         {item.title}
                       </p>
-                      <span className="text-[10px] font-mono text-[#6B726C]">
+                      <span className="text-[10px] font-mono text-on-surface-variant">
                         {new Date(item.date).toLocaleDateString()}
                       </span>
                     </div>
                   </div>
 
-                  <span className="font-mono text-xs font-bold text-[#173D35] shrink-0">
+                  <span className="font-mono text-xs font-bold text-primary shrink-0 tabular-nums bg-secondary-container/80 px-2 py-0.5 rounded">
                     {item.score}%
                   </span>
                 </Link>
               ))
             ) : (
-              <div className="py-8 flex flex-col items-center justify-center text-center text-[#6B726C] space-y-2">
-                <Clock className="w-6 h-6 text-[#6B726C]/60" />
-                <p className="text-xs">No activity logged yet.</p>
-                <p className="text-[11px] text-[#6B726C] max-w-xs">
+              <div className="py-10 flex flex-col items-center justify-center text-center text-on-surface-variant space-y-2">
+                <Clock className="w-6 h-6 text-outline" />
+                <p className="text-xs font-medium">No activity logged yet.</p>
+                <p className="text-[11px] text-on-surface-variant max-w-xs leading-relaxed">
                   Your resume evaluations and completed mock interviews will be recorded here automatically.
                 </p>
               </div>

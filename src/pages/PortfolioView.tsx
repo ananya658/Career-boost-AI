@@ -134,10 +134,10 @@ export default function PortfolioView() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F7F5F0] text-[#20231F]">
+      <div className="min-h-screen flex items-center justify-center bg-surface text-on-surface">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-[#173D35] border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs text-[#6B726C] font-mono animate-pulse">Loading developer portfolio...</p>
+          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          <p className="text-xs text-on-surface-variant font-mono animate-pulse">Loading developer portfolio...</p>
         </div>
       </div>
     );
@@ -145,19 +145,19 @@ export default function PortfolioView() {
 
   if (!data || data.error) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F7F5F0] text-[#20231F] p-6 text-center">
-        <div className="max-w-md w-full bg-white rounded-md p-8 border border-[#E5E3DC] shadow-xs space-y-4">
-          <div className="w-12 h-12 rounded-sm bg-[#C96F50]/10 text-[#C96F50] flex items-center justify-center mx-auto">
+      <div className="min-h-screen flex items-center justify-center bg-surface text-on-surface p-6 text-center">
+        <div className="max-w-md w-full bg-surface-container-lowest rounded-xl p-8 border border-outline-variant/30 shadow-sm space-y-4">
+          <div className="w-12 h-12 rounded-xl bg-error-container/40 text-error flex items-center justify-center mx-auto">
             <Briefcase className="w-6 h-6" />
           </div>
-          <h1 className="text-xl font-serif text-[#20231F]">Portfolio Not Found</h1>
-          <p className="text-xs text-[#6B726C] leading-relaxed">
-            The portfolio URL <code className="text-[#173D35] font-mono font-medium">/p/{slug}</code> has not been published yet or has been removed.
+          <h1 className="font-headline-sm text-xl font-serif text-primary">Portfolio Not Found</h1>
+          <p className="font-body-sm text-xs text-on-surface-variant leading-relaxed">
+            The portfolio URL <code className="text-primary font-mono font-medium">/p/{slug}</code> has not been published yet or has been removed.
           </p>
           <div className="pt-2">
             <Link
               to="/"
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-sm bg-[#173D35] text-white text-xs font-medium hover:bg-[#0F2923] transition-colors shadow-xs"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container transition-colors shadow-xs"
             >
               <ArrowLeft className="w-4 h-4" /> Go to CareerBoost
             </Link>
@@ -168,24 +168,24 @@ export default function PortfolioView() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F7F5F0] text-[#20231F] print-container selection:bg-[#DCE7D9] selection:text-[#173D35]">
+    <div className="min-h-screen bg-surface text-on-surface print-container selection:bg-secondary-container selection:text-primary font-body-md">
       {/* Top action bar (hidden on print) */}
-      <header className="sticky top-0 z-30 border-b border-[#E5E3DC] bg-[#F7F5F0]/90 backdrop-blur-md px-6 py-3 no-print">
+      <header className="sticky top-0 z-30 border-b border-outline-variant/30 bg-surface/90 backdrop-blur-md px-6 py-3 no-print">
         <div className="max-w-4xl mx-auto flex items-center justify-between text-xs font-mono">
           <Link
             to="/portfolio"
-            className="inline-flex items-center gap-2 text-[#6B726C] hover:text-[#173D35] font-medium transition-colors"
+            className="inline-flex items-center gap-2 text-on-surface-variant hover:text-primary font-medium transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Back to Builder
           </Link>
 
           <div className="flex items-center gap-3">
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-sm bg-[#DCE7D9] text-[#173D35] text-[11px] font-semibold border border-[#173D35]/15">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#173D35]" /> Verified Public View
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-secondary-container text-primary text-[11px] font-semibold border border-primary/20">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary" /> Verified Public View
             </span>
             <button
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm border border-[#E5E3DC] bg-white hover:bg-[#F7F5F0] text-[#20231F] font-medium transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant/40 bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-medium transition-colors cursor-pointer shadow-2xs"
               title="Print to PDF"
             >
               <Printer className="w-3.5 h-3.5" /> Export PDF
@@ -197,17 +197,20 @@ export default function PortfolioView() {
       {/* Main Portfolio Content */}
       <main className="max-w-4xl mx-auto px-6 py-14 space-y-12">
         {/* Hero Section */}
-        <header className="space-y-4 border-b border-[#E5E3DC] pb-10">
+        <header className="space-y-4 border-b border-outline-variant/30 pb-10">
           <div className="space-y-2">
-            <h1 className="text-3xl sm:text-4xl font-serif text-[#20231F]">
+            <span className="font-label-sm text-[10px] uppercase tracking-wider text-secondary font-semibold">
+              Verified Candidate Portfolio
+            </span>
+            <h1 className="font-headline-lg text-3xl sm:text-4xl font-serif text-primary">
               {data.name}
             </h1>
             {data.headline && (
-              <p className="text-base sm:text-lg font-mono text-[#173D35]">
+              <p className="text-base sm:text-lg font-sans text-primary-container font-medium">
                 {data.headline}
               </p>
             )}
-            <p className="text-sm text-[#6B726C] leading-relaxed pt-2 max-w-2xl">
+            <p className="font-body-md text-sm text-on-surface-variant leading-relaxed pt-2 max-w-2xl">
               {data.bio}
             </p>
           </div>
@@ -217,9 +220,9 @@ export default function PortfolioView() {
             {data.socialLinks?.email && (
               <a
                 href={`mailto:${data.socialLinks.email}`}
-                className="inline-flex items-center gap-2 text-[#6B726C] hover:text-[#173D35] transition-colors"
+                className="inline-flex items-center gap-2 text-on-surface-variant hover:text-primary transition-colors"
               >
-                <Mail className="w-3.5 h-3.5 text-[#173D35]" />
+                <Mail className="w-3.5 h-3.5 text-primary" />
                 {data.socialLinks.email}
               </a>
             )}
@@ -228,9 +231,9 @@ export default function PortfolioView() {
                 href={data.socialLinks.github}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 text-[#6B726C] hover:text-[#173D35] transition-colors"
+                className="inline-flex items-center gap-2 text-on-surface-variant hover:text-primary transition-colors"
               >
-                <Github className="w-3.5 h-3.5 text-[#173D35]" />
+                <Github className="w-3.5 h-3.5 text-primary" />
                 GitHub
               </a>
             )}
@@ -239,9 +242,9 @@ export default function PortfolioView() {
                 href={data.socialLinks.linkedin}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 text-[#6B726C] hover:text-[#173D35] transition-colors"
+                className="inline-flex items-center gap-2 text-on-surface-variant hover:text-primary transition-colors"
               >
-                <Linkedin className="w-3.5 h-3.5 text-[#173D35]" />
+                <Linkedin className="w-3.5 h-3.5 text-primary" />
                 LinkedIn
               </a>
             )}
@@ -250,9 +253,9 @@ export default function PortfolioView() {
                 href={data.socialLinks.website}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 text-[#6B726C] hover:text-[#173D35] transition-colors"
+                className="inline-flex items-center gap-2 text-on-surface-variant hover:text-primary transition-colors"
               >
-                <Globe className="w-3.5 h-3.5 text-[#173D35]" />
+                <Globe className="w-3.5 h-3.5 text-primary" />
                 Website
               </a>
             )}
@@ -262,14 +265,14 @@ export default function PortfolioView() {
         {/* Skills Section */}
         {data.skills && data.skills.length > 0 && (
           <section className="space-y-4">
-            <h2 className="text-xs font-mono font-medium uppercase tracking-wider text-[#6B726C] border-b border-[#E5E3DC] pb-2">
+            <h2 className="font-label-sm text-xs font-semibold uppercase tracking-wider text-secondary border-b border-outline-variant/30 pb-2">
               Technical Stack & Competencies
             </h2>
             <div className="flex flex-wrap gap-1.5 pt-1">
               {data.skills.map((skill) => (
                 <span
                   key={skill}
-                  className="px-2.5 py-1 rounded-sm bg-[#DCE7D9] text-[#173D35] text-xs font-mono border border-[#173D35]/15"
+                  className="px-2.5 py-1 rounded-md bg-secondary-container text-primary text-xs font-sans font-medium border border-primary/15"
                 >
                   {skill}
                 </span>
@@ -281,7 +284,7 @@ export default function PortfolioView() {
         {/* Featured Projects Section */}
         {data.projects && data.projects.length > 0 && (
           <section className="space-y-6">
-            <h2 className="text-xs font-mono font-medium uppercase tracking-wider text-[#6B726C] border-b border-[#E5E3DC] pb-2">
+            <h2 className="font-label-sm text-xs font-semibold uppercase tracking-wider text-secondary border-b border-outline-variant/30 pb-2">
               Featured Engineering Projects
             </h2>
 
@@ -289,18 +292,18 @@ export default function PortfolioView() {
               {data.projects.map((project, idx) => (
                 <div
                   key={idx}
-                  className="bg-white rounded-md p-5 border border-[#E5E3DC] space-y-3 flex flex-col justify-between shadow-xs"
+                  className="bg-surface-container-lowest rounded-xl p-5 border border-outline-variant/30 space-y-3 flex flex-col justify-between shadow-xs"
                 >
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-3">
-                      <h3 className="text-base font-serif text-[#20231F]">{project.title}</h3>
+                      <h3 className="font-headline-sm text-base font-serif text-primary">{project.title}</h3>
                       <div className="flex items-center gap-2 shrink-0">
                         {project.github && (
                           <a
                             href={project.github}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-[#6B726C] hover:text-[#173D35] transition-colors"
+                            className="text-on-surface-variant hover:text-primary transition-colors"
                             title="View source"
                           >
                             <Github className="w-4 h-4" />
@@ -311,7 +314,7 @@ export default function PortfolioView() {
                             href={project.link}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-[#173D35] hover:underline transition-colors"
+                            className="text-primary hover:underline transition-colors"
                             title="Live demo"
                           >
                             <ExternalLink className="w-4 h-4" />
@@ -320,13 +323,13 @@ export default function PortfolioView() {
                       </div>
                     </div>
 
-                    <p className="text-xs text-[#6B726C] leading-relaxed">
+                    <p className="font-body-sm text-xs text-on-surface-variant leading-relaxed">
                       {project.description}
                     </p>
                   </div>
 
                   {project.tags && (
-                    <div className="pt-3 border-t border-[#E5E3DC] text-[11px] font-mono text-[#6B726C]">
+                    <div className="pt-3 border-t border-outline-variant/20 text-[11px] font-mono text-on-surface-variant">
                       {project.tags}
                     </div>
                   )}
@@ -339,24 +342,24 @@ export default function PortfolioView() {
         {/* Work Experience Section */}
         {data.experience && data.experience.length > 0 && (
           <section className="space-y-6">
-            <h2 className="text-xs font-mono font-medium uppercase tracking-wider text-[#6B726C] border-b border-[#E5E3DC] pb-2">
+            <h2 className="font-label-sm text-xs font-semibold uppercase tracking-wider text-secondary border-b border-outline-variant/30 pb-2">
               Professional Work Experience
             </h2>
 
             <div className="space-y-5">
               {data.experience.map((exp, idx) => (
-                <div key={idx} className="border-l-2 border-[#173D35] pl-4 space-y-1 relative">
-                  <div className="w-2 h-2 rounded-full bg-[#173D35] absolute -left-[5px] top-1.5" />
+                <div key={idx} className="border-l-2 border-primary pl-4 space-y-1 relative">
+                  <div className="w-2 h-2 rounded-full bg-primary absolute -left-[5px] top-1.5" />
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                    <h3 className="text-sm font-serif text-[#20231F]">
-                      {exp.role} <span className="text-[#6B726C] font-normal font-sans">• {exp.company}</span>
+                    <h3 className="font-headline-sm text-sm font-serif text-primary">
+                      {exp.role} <span className="text-on-surface-variant font-normal font-sans">· {exp.company}</span>
                     </h3>
-                    <span className="text-xs text-[#6B726C] flex items-center gap-1 font-mono">
+                    <span className="text-xs text-on-surface-variant flex items-center gap-1 font-mono">
                       <Calendar className="w-3.5 h-3.5" />
                       {exp.duration}
                     </span>
                   </div>
-                  <p className="text-xs text-[#6B726C] leading-relaxed pt-1">
+                  <p className="font-body-sm text-xs text-on-surface-variant leading-relaxed pt-1">
                     {exp.highlights}
                   </p>
                 </div>
@@ -368,17 +371,17 @@ export default function PortfolioView() {
         {/* Education Section */}
         {data.education && data.education.length > 0 && (
           <section className="space-y-4">
-            <h2 className="text-xs font-mono font-medium uppercase tracking-wider text-[#6B726C] border-b border-[#E5E3DC] pb-2">
+            <h2 className="font-label-sm text-xs font-semibold uppercase tracking-wider text-secondary border-b border-outline-variant/30 pb-2">
               Education & Credentials
             </h2>
 
             <div className="space-y-2.5">
               {data.education.map((edu, idx) => (
-                <div key={idx} className="flex items-start gap-3 p-3.5 rounded-sm bg-white border border-[#E5E3DC] shadow-xs">
-                  <GraduationCap className="w-4 h-4 text-[#173D35] mt-0.5 shrink-0" />
+                <div key={idx} className="flex items-start gap-3 p-3.5 rounded-xl bg-surface-container-lowest border border-outline-variant/30 shadow-xs">
+                  <GraduationCap className="w-4 h-4 text-primary mt-0.5 shrink-0" />
                   <div>
-                    <h3 className="text-xs font-serif text-[#20231F]">{edu.degree}</h3>
-                    <p className="text-[11px] text-[#6B726C] font-mono">{edu.institution} • {edu.year}</p>
+                    <h3 className="font-headline-sm text-xs font-serif text-primary">{edu.degree}</h3>
+                    <p className="text-[11px] text-on-surface-variant font-mono">{edu.institution} · {edu.year}</p>
                   </div>
                 </div>
               ))}
@@ -387,11 +390,11 @@ export default function PortfolioView() {
         )}
 
         {/* Footer */}
-        <footer className="pt-8 border-t border-[#E5E3DC] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#6B726C]">
+        <footer className="pt-8 border-t border-outline-variant/30 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-on-surface-variant">
           <span className="flex items-center gap-1.5 font-mono text-[11px]">
-            <Briefcase className="w-3.5 h-3.5 text-[#173D35]" /> Verified Developer Profile • CareerBoost AI
+            <Briefcase className="w-3.5 h-3.5 text-primary" /> Verified Developer Profile · CareerBoost AI
           </span>
-          <Link to="/" className="text-[#173D35] font-semibold hover:underline no-print">
+          <Link to="/" className="text-primary font-semibold hover:underline no-print">
             Build your own portfolio free →
           </Link>
         </footer>
