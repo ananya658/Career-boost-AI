@@ -227,29 +227,29 @@ export default function Auth() {
             <div className="absolute -top-24 -right-24 w-48 h-48 bg-primary/5 rounded-full blur-2xl pointer-events-none" />
 
             {/* Mode Toggle Header */}
-            <div className="flex items-center justify-between mb-8 pb-4 border-b border-outline-variant/20">
+            <div className="flex items-center justify-between mb-8 pb-4 border-b border-[#E5E3DC]/70 dark:border-[#2D3934]">
               <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-primary" />
-                <span className="font-label-md text-label-md text-on-surface-variant uppercase tracking-wider">
+                <span className="w-2 h-2 rounded-full bg-[#002720] dark:bg-[#77CBB5]" />
+                <span className="text-[11px] font-bold text-[#616B66] dark:text-[#9BAAA3] uppercase tracking-wider">
                   {mode === 'signup'
-                    ? 'New Membership'
+                    ? 'Create Account'
                     : mode === 'forgot'
-                    ? 'Account Recovery'
+                    ? 'Password Reset'
                     : mode === 'verify'
-                    ? 'Security Check'
-                    : 'Secure Access'}
+                    ? 'Code Verification'
+                    : 'Sign In'}
                 </span>
               </div>
 
               {(mode === 'signin' || mode === 'signup') && (
-                <div className="flex bg-surface-container p-1 rounded-lg border border-outline-variant/20">
+                <div className="flex bg-[#F7F6F2] dark:bg-[#202925] p-1 rounded-xl border border-[#E5E3DC] dark:border-[#2D3934]">
                   <button
                     type="button"
                     onClick={() => switchMode('signin')}
-                    className={`px-3 py-1.5 rounded-md font-label-md text-label-md transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
                       mode === 'signin'
-                        ? 'bg-surface-container-lowest text-primary shadow-xs font-semibold'
-                        : 'text-on-surface-variant hover:text-on-surface'
+                        ? 'bg-white dark:bg-[#1A221F] text-[#002720] dark:text-white shadow-xs font-semibold'
+                        : 'text-[#616B66] hover:text-[#002720]'
                     }`}
                   >
                     Sign In
@@ -257,10 +257,10 @@ export default function Auth() {
                   <button
                     type="button"
                     onClick={() => switchMode('signup')}
-                    className={`px-3 py-1.5 rounded-md font-label-md text-label-md transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg text-xs transition-all cursor-pointer ${
                       mode === 'signup'
-                        ? 'bg-surface-container-lowest text-primary shadow-xs font-semibold'
-                        : 'text-on-surface-variant hover:text-on-surface'
+                        ? 'bg-white dark:bg-[#1A221F] text-[#002720] dark:text-white shadow-xs font-semibold'
+                        : 'text-[#616B66] hover:text-[#002720]'
                     }`}
                   >
                     Sign Up
@@ -271,23 +271,23 @@ export default function Auth() {
 
             {/* Heading & Subtext */}
             <div className="mb-8">
-              <h1 className="font-headline-lg text-headline-lg text-on-surface mb-2 font-serif">
+              <h1 className="font-serif text-2xl font-bold text-[#002720] dark:text-white mb-2">
                 {mode === 'signup'
-                  ? 'Begin your ascent'
+                  ? 'Create your free account'
                   : mode === 'forgot'
-                  ? 'Restore secure access'
+                  ? 'Reset your password'
                   : mode === 'verify'
-                  ? 'Verify your credentials'
-                  : 'Welcome back to clarity'}
+                  ? 'Verify your email code'
+                  : 'Welcome back to CareerBoost AI'}
               </h1>
-              <p className="font-body-md text-body-md text-on-surface-variant">
+              <p className="text-xs text-[#48534E] dark:text-[#9BAAA3] leading-relaxed">
                 {mode === 'signup'
-                  ? 'Create your secure career intelligence workspace.'
+                  ? 'Get started with all 5 career tools in one place. No credit card required.'
                   : mode === 'forgot'
-                  ? 'Enter your registered email to receive a password recovery link.'
+                  ? 'Enter your registered email and we will send you a password reset link.'
                   : mode === 'verify'
-                  ? 'Enter the confirmation code delivered to your email.'
-                  : 'Enter your credentials to access your executive workspace.'}
+                  ? 'Enter the 6-digit confirmation code sent to your email.'
+                  : 'Sign in to access your resumes, saved jobs, practice sessions, and roadmap.'}
               </p>
             </div>
 
@@ -461,7 +461,7 @@ export default function Auth() {
                           ? 'Send Password Reset Link'
                           : mode === 'verify'
                           ? 'Confirm & Continue'
-                          : 'Sign In to Workspace'}
+                          : 'Sign In'}
                       </span>
                       <ArrowRight className="w-4 h-4" />
                     </>
@@ -486,7 +486,7 @@ export default function Auth() {
             {/* Quick Demo Shortcut */}
             <div className="mt-6 pt-4 border-t border-outline-variant/20 flex items-center justify-between">
               <span className="text-xs text-on-surface-variant font-body-sm">
-                Need quick evaluation?
+                Want to test without signing up?
               </span>
               <button
                 type="button"
@@ -494,15 +494,15 @@ export default function Auth() {
                 className="text-xs text-primary font-semibold hover:underline flex items-center gap-1 cursor-pointer"
               >
                 <Play className="w-3 h-3 text-tertiary-container fill-tertiary-container" />
-                Launch Demo Profile
+                Try Instant Demo
               </button>
             </div>
 
-            {/* Footer Security Notice (Stitch Specification) */}
+            {/* Footer Security Notice */}
             <div className="mt-6 pt-4 border-t border-outline-variant/20 text-center">
               <p className="font-body-sm text-body-sm text-on-surface-variant flex items-center justify-center gap-1.5">
                 <Lock className="w-3.5 h-3.5 text-primary" />
-                End-to-end encrypted enterprise authentication
+                Your data is secure and private
               </p>
             </div>
           </div>

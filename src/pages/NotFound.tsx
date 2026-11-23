@@ -10,19 +10,19 @@ export default function NotFound() {
         </div>
 
         <div className="space-y-2">
-          <span className="font-label-sm text-[11px] uppercase tracking-widest text-on-tertiary-container font-semibold">
-            Status 404
+          <span className="text-[11px] uppercase tracking-widest text-[#C96F50] font-bold">
+            404 Error
           </span>
-          <h1 className="font-headline-lg text-3xl font-serif text-primary">Page Not Found</h1>
-          <p className="font-body-sm text-xs sm:text-sm text-on-surface-variant leading-relaxed">
-            The workspace or route you're searching for does not exist, has been shifted, or is currently on an alternate career branch.
+          <h1 className="font-serif text-3xl font-bold text-[#002720]">Page Not Found</h1>
+          <p className="text-xs sm:text-sm text-[#48534E] leading-relaxed">
+            The page you are looking for does not exist or may have been moved.
           </p>
         </div>
 
         <div className="flex flex-col gap-2.5 pt-2">
           <Link
             to="/dashboard"
-            className="inline-flex items-center justify-center gap-2 w-full py-2.5 rounded-lg bg-primary text-on-primary font-semibold text-xs hover:bg-primary-container transition-all shadow-xs"
+            className="inline-flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-[#002720] text-white font-semibold text-xs hover:bg-[#173D35] transition-all shadow-xs"
           >
             <LayoutDashboard className="w-4 h-4" />
             Return to Dashboard
@@ -30,19 +30,19 @@ export default function NotFound() {
 
           <Link
             to="/"
-            className="inline-flex items-center justify-center gap-2 w-full py-2.5 rounded-lg border border-outline-variant/40 bg-surface-container-low text-on-surface font-sans text-xs hover:bg-surface-container transition-all"
+            className="inline-flex items-center justify-center gap-2 w-full py-2.5 rounded-xl border border-[#E5E3DC] bg-[#F7F6F2] text-[#002720] text-xs font-semibold hover:bg-[#E5E3DC]/40 transition-all"
           >
             <ArrowLeft className="w-4 h-4" />
-            Back to Home
+            Back to Public Home
           </Link>
         </div>
 
-        <div className="pt-4 border-t border-outline-variant/20 text-xs font-mono text-on-surface-variant flex items-center justify-center gap-4">
-          <Link to="/resume" className="hover:text-primary flex items-center gap-1">
-            <FileText className="w-3.5 h-3.5" /> Resume ATS
+        <div className="pt-4 border-t border-[#E5E3DC]/70 text-xs text-[#616B66] flex items-center justify-center gap-4">
+          <Link to="/resume" className="hover:text-[#002720] flex items-center gap-1">
+            <FileText className="w-3.5 h-3.5" /> Resume Checker
           </Link>
           <span>•</span>
-          <Link to="/jobs" className="hover:text-primary flex items-center gap-1">
+          <Link to="/jobs" className="hover:text-[#002720] flex items-center gap-1">
             <Crosshair className="w-3.5 h-3.5" /> Job Matcher
           </Link>
         </div>

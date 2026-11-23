@@ -116,18 +116,18 @@ export default function ResetPassword() {
 
           {/* Subtitle */}
           <div className="flex items-center gap-2 mb-6 pb-4 border-b border-outline-variant/20">
-            <span className="w-2 h-2 rounded-full bg-tertiary-container" />
-            <span className="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-semibold">
-              Security Protocol
+            <span className="w-2 h-2 rounded-full bg-primary" />
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#616B66]">
+              Password Reset
             </span>
           </div>
 
           <div className="mb-8">
-            <h1 className="font-headline-lg text-headline-lg text-on-surface mb-2 font-serif">
-              Restore secure access
+            <h1 className="text-2xl font-bold font-serif text-[#002720] mb-2">
+              Set a new password
             </h1>
-            <p className="font-body-md text-body-md text-on-surface-variant">
-              Set a strong, verified password to protect your career intelligence data.
+            <p className="text-xs text-[#48534E] leading-relaxed">
+              Enter and confirm a new password for your CareerBoost AI account.
             </p>
           </div>
 

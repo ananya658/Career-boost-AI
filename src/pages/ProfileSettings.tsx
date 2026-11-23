@@ -11,7 +11,7 @@ import {
   AlertCircle,
   Plus,
   X,
-  KeyRound,
+  FileText,
   Database
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -133,76 +133,76 @@ export default function ProfileSettings() {
   if (loading) {
     return (
       <div className="flex justify-center items-center py-24">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <Loader2 className="w-8 h-8 animate-spin text-[#002720]" />
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-12 selection:bg-secondary-container selection:text-primary font-body-md">
+    <div className="max-w-4xl mx-auto space-y-6 pb-12 text-[#191C19] dark:text-[#EDF0EC]">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="w-2 h-2 rounded-full bg-primary-container" />
-            <span className="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-semibold">
-              Account Architecture
+            <span className="w-2 h-2 rounded-full bg-[#C96F50]" />
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#616B66] dark:text-[#9BAAA3]">
+              Account &amp; Goals
             </span>
           </div>
-          <h1 className="font-headline-lg text-2xl sm:text-3xl font-serif text-primary tracking-tight">
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#002720] dark:text-[#E8F0EC] tracking-tight">
             Profile &amp; Settings
           </h1>
-          <p className="font-body-sm text-on-surface-variant mt-0.5 text-xs sm:text-sm">
-            Manage your personal credentials, target roles, and baseline career preferences.
+          <p className="text-xs sm:text-sm text-[#48534E] dark:text-[#9BAAA3] mt-1">
+            Manage your personal profile, target job title, and saved skills used across all career tools.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="px-3 py-1 rounded-md bg-secondary-container border border-primary/20 text-primary text-xs font-mono font-bold flex items-center gap-1.5 tabular-nums">
-            <Award className="w-3.5 h-3.5" />
-            Level {stats?.level || 1} · {stats?.xp || 0} XP
+          <div className="px-3 py-1 rounded-full bg-[#DBE6D8] text-[#002720] text-xs font-bold flex items-center gap-1.5 tabular-nums">
+            <Award className="w-3.5 h-3.5 text-[#002720]" />
+            Level {stats?.level || 1} • {stats?.xp || 0} XP
           </div>
           <div
-            className={`px-3 py-1 rounded-md text-xs font-mono font-semibold flex items-center gap-1.5 border ${
+            className={`px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 border ${
               isSupabaseConfigured
-                ? 'bg-surface-container-low text-primary border-outline-variant/30'
-                : 'bg-tertiary-fixed/30 text-on-tertiary-fixed-variant border-tertiary/20'
+                ? 'bg-[#F7F6F2] dark:bg-[#202925] text-[#002720] dark:text-white border-[#E5E3DC]'
+                : 'bg-[#FFF3EE] text-[#C96F50] border-[#F3D7CD]'
             }`}
           >
             <Database className="w-3.5 h-3.5" />
-            {isSupabaseConfigured ? 'Supabase Connected' : 'Local Sandbox Mode'}
+            <span>{isSupabaseConfigured ? 'Cloud Connected' : 'Local Mode'}</span>
           </div>
         </div>
       </div>
 
       {statusMessage && (
         <div
-          className={`p-3.5 rounded-lg flex items-center gap-2.5 text-xs font-medium border ${
+          className={`p-3.5 rounded-xl flex items-center gap-2.5 text-xs font-medium border ${
             statusMessage.type === 'success'
-              ? 'bg-secondary-container/60 text-primary border-primary/20'
-              : 'bg-error-container/40 text-on-error-container border-error-container'
+              ? 'bg-[#DBE6D8] text-[#002720] border-[#002720]/20'
+              : 'bg-[#FFDAD6] text-[#BA1A1A] border-[#FFDAD6]'
           }`}
         >
           {statusMessage.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 text-primary" />
+            <CheckCircle2 className="w-4 h-4 text-[#173D35]" />
           ) : (
-            <AlertCircle className="w-4 h-4 text-error" />
+            <AlertCircle className="w-4 h-4 text-[#BA1A1A]" />
           )}
-          {statusMessage.text}
+          <span>{statusMessage.text}</span>
         </div>
       )}
 
       {/* Main Settings Form */}
       <form onSubmit={handleSaveProfile} className="space-y-5">
         {/* Personal Details Card */}
-        <div className="bg-surface-container-lowest rounded-xl p-6 sm:p-7 space-y-4 border border-outline-variant/30 shadow-sm">
-          <h2 className="font-headline-sm text-base font-serif text-primary flex items-center gap-2">
-            <User className="w-4 h-4 text-primary" />
+        <div className="bg-white dark:bg-[#1A221F] rounded-2xl p-6 sm:p-7 space-y-4 border border-[#E5E3DC] dark:border-[#2D3934] shadow-xs">
+          <h2 className="font-serif text-base font-bold text-[#002720] dark:text-white flex items-center gap-2">
+            <User className="w-4 h-4 text-[#002720] dark:text-[#A7DFCE]" />
             Personal Details
           </h2>
 
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-label-md text-xs font-semibold text-on-surface mb-1.5">
+              <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
                 Full Name
               </label>
               <input
@@ -210,12 +210,12 @@ export default function ProfileSettings() {
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="e.g. Alex Developer"
-                className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-low px-3.5 py-2 text-xs text-on-surface outline-none focus:border-primary focus:bg-surface-container-lowest transition-colors"
+                className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3.5 py-2 text-xs text-[#002720] dark:text-white outline-none focus:border-[#002720] transition-colors"
               />
             </div>
 
             <div>
-              <label className="block font-label-md text-xs font-semibold text-on-surface mb-1.5">
+              <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
                 Email Address
               </label>
               <div className="relative">
@@ -223,15 +223,15 @@ export default function ProfileSettings() {
                   type="email"
                   value={user?.email || ''}
                   disabled
-                  className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-low px-3.5 py-2 text-xs text-on-surface-variant cursor-not-allowed outline-none font-mono"
+                  className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3.5 py-2 text-xs text-[#616B66] cursor-not-allowed outline-none font-mono"
                 />
-                <Mail className="w-4 h-4 text-outline absolute right-3.5 top-2.5" />
+                <Mail className="w-4 h-4 text-[#616B66] absolute right-3.5 top-2.5" />
               </div>
             </div>
           </div>
 
           <div>
-            <label className="block font-label-md text-xs font-semibold text-on-surface mb-1.5">
+            <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
               Professional Headline
             </label>
             <input
@@ -239,40 +239,40 @@ export default function ProfileSettings() {
               value={headline}
               onChange={(e) => setHeadline(e.target.value)}
               placeholder="e.g. Full Stack Engineer | React & Node.js"
-              className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-low px-3.5 py-2 text-xs text-on-surface outline-none focus:border-primary focus:bg-surface-container-lowest transition-colors"
+              className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3.5 py-2 text-xs text-[#002720] dark:text-white outline-none focus:border-[#002720] transition-colors"
             />
           </div>
 
           <div>
-            <label className="block font-label-md text-xs font-semibold text-on-surface mb-1.5">
+            <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
               Career Bio
             </label>
             <textarea
               value={bio}
               onChange={(e) => setBio(e.target.value)}
               rows={3}
-              placeholder="Brief professional summary about your background and technical passions..."
-              className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-low p-3 text-xs text-on-surface outline-none focus:border-primary focus:bg-surface-container-lowest resize-none transition-colors leading-relaxed"
+              placeholder="Brief summary of your career experience and technical interests..."
+              className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] p-3 text-xs text-[#002720] dark:text-white outline-none focus:border-[#002720] resize-none transition-colors leading-relaxed"
             />
           </div>
         </div>
 
-        {/* Role & Seniority Preferences */}
-        <div className="bg-surface-container-lowest rounded-xl p-6 sm:p-7 space-y-4 border border-outline-variant/30 shadow-sm">
-          <h2 className="font-headline-sm text-base font-serif text-primary flex items-center gap-2">
-            <Briefcase className="w-4 h-4 text-primary" />
-            Target Role &amp; Seniority
+        {/* Target Role & Seniority */}
+        <div className="bg-white dark:bg-[#1A221F] rounded-2xl p-6 sm:p-7 space-y-4 border border-[#E5E3DC] dark:border-[#2D3934] shadow-xs">
+          <h2 className="font-serif text-base font-bold text-[#002720] dark:text-white flex items-center gap-2">
+            <Briefcase className="w-4 h-4 text-[#002720] dark:text-[#A7DFCE]" />
+            Target Role &amp; Experience
           </h2>
 
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-label-md text-xs font-semibold text-on-surface mb-1.5">
+              <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
                 Primary Target Role
               </label>
               <select
                 value={targetRole}
                 onChange={(e) => setTargetRole(e.target.value)}
-                className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-low px-3.5 py-2 text-xs text-on-surface outline-none focus:border-primary focus:bg-surface-container-lowest transition-colors"
+                className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3.5 py-2 text-xs text-[#002720] dark:text-white outline-none focus:border-[#002720] transition-colors"
               >
                 {TARGET_ROLES.map((role) => (
                   <option key={role} value={role}>{role}</option>
@@ -281,13 +281,13 @@ export default function ProfileSettings() {
             </div>
 
             <div>
-              <label className="block font-label-md text-xs font-semibold text-on-surface mb-1.5">
+              <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
                 Experience Level
               </label>
               <select
                 value={experienceLevel}
                 onChange={(e) => setExperienceLevel(e.target.value)}
-                className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-low px-3.5 py-2 text-xs text-on-surface outline-none focus:border-primary focus:bg-surface-container-lowest transition-colors"
+                className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3.5 py-2 text-xs text-[#002720] dark:text-white outline-none focus:border-[#002720] transition-colors"
               >
                 {EXPERIENCE_LEVELS.map((lvl) => (
                   <option key={lvl} value={lvl}>{lvl}</option>
@@ -298,13 +298,13 @@ export default function ProfileSettings() {
         </div>
 
         {/* Skills Management */}
-        <div className="bg-surface-container-lowest rounded-xl p-6 sm:p-7 space-y-4 border border-outline-variant/30 shadow-sm">
-          <h2 className="font-headline-sm text-base font-serif text-primary flex items-center gap-2">
-            <Shield className="w-4 h-4 text-primary" />
-            Core Technical Skills ({skills.length})
+        <div className="bg-white dark:bg-[#1A221F] rounded-2xl p-6 sm:p-7 space-y-4 border border-[#E5E3DC] dark:border-[#2D3934] shadow-xs">
+          <h2 className="font-serif text-base font-bold text-[#002720] dark:text-white flex items-center gap-2">
+            <Shield className="w-4 h-4 text-[#002720] dark:text-[#A7DFCE]" />
+            Your Skills ({skills.length})
           </h2>
-          <p className="font-body-sm text-xs text-on-surface-variant">
-            These skills are used to match jobs, calibrate mock interview questions, and populate your portfolio.
+          <p className="text-xs text-[#48534E] dark:text-[#9BAAA3]">
+            These skills are automatically used in the Job Matcher, Interview Practice, and Portfolio Builder.
           </p>
 
           <div className="flex gap-2 max-w-md">
@@ -318,13 +318,13 @@ export default function ProfileSettings() {
                   handleAddSkill();
                 }
               }}
-              placeholder="Add skill (e.g. Next.js, Docker, PostgreSQL)"
-              className="flex-1 rounded-lg border border-outline-variant/50 bg-surface-container-low px-3 py-1.5 text-xs text-on-surface outline-none focus:border-primary focus:bg-surface-container-lowest transition-colors"
+              placeholder="Add skill (e.g. Next.js, Docker, SQL)"
+              className="flex-1 rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3 py-1.5 text-xs text-[#002720] dark:text-white outline-none focus:border-[#002720] transition-colors"
             />
             <button
               type="button"
               onClick={handleAddSkill}
-              className="px-3.5 py-1.5 rounded-lg bg-primary text-on-primary font-semibold text-xs hover:bg-primary-container flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+              className="px-3.5 py-1.5 rounded-xl bg-[#002720] text-white font-semibold text-xs hover:bg-[#173D35] flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
             >
               <Plus className="w-3.5 h-3.5" />
               Add
@@ -335,13 +335,13 @@ export default function ProfileSettings() {
             {skills.map((skill) => (
               <span
                 key={skill}
-                className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-secondary-container text-primary text-xs font-sans font-medium border border-primary/10"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#DBE6D8] text-[#002720] text-xs font-medium"
               >
                 {skill}
                 <button
                   type="button"
                   onClick={() => handleRemoveSkill(skill)}
-                  className="hover:text-error transition-colors ml-0.5 cursor-pointer"
+                  className="hover:text-[#BA1A1A] transition-colors ml-0.5 cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -351,38 +351,38 @@ export default function ProfileSettings() {
         </div>
 
         {/* Master Resume Text */}
-        <div className="bg-surface-container-lowest rounded-xl p-6 sm:p-7 space-y-3 border border-outline-variant/30 shadow-sm">
-          <h2 className="font-headline-sm text-base font-serif text-primary flex items-center gap-2">
-            <KeyRound className="w-4 h-4 text-primary" />
-            Master Resume Content (Plain Text)
+        <div className="bg-white dark:bg-[#1A221F] rounded-2xl p-6 sm:p-7 space-y-3 border border-[#E5E3DC] dark:border-[#2D3934] shadow-xs">
+          <h2 className="font-serif text-base font-bold text-[#002720] dark:text-white flex items-center gap-2">
+            <FileText className="w-4 h-4 text-[#002720] dark:text-[#A7DFCE]" />
+            Saved Resume Text
           </h2>
-          <p className="font-body-sm text-xs text-on-surface-variant">
-            Save your baseline resume text here so Job Matcher and Interview Simulator can pull from it automatically.
+          <p className="text-xs text-[#48534E] dark:text-[#9BAAA3]">
+            Keep your base resume text here so your skills and experience can be accessed across all tools.
           </p>
           <textarea
             value={resumeText}
             onChange={(e) => setResumeText(e.target.value)}
             rows={5}
             placeholder="Paste your raw resume text here to use across tools..."
-            className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-low p-3.5 text-xs font-mono text-on-surface outline-none focus:border-primary focus:bg-surface-container-lowest resize-y transition-colors leading-relaxed"
+            className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] p-3.5 text-xs font-sans text-[#002720] dark:text-white outline-none focus:border-[#002720] resize-y transition-colors leading-relaxed"
           />
         </div>
 
-        {/* Submit Button */}
+        {/* Save Button */}
         <div className="flex items-center justify-between pt-2">
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary text-on-primary font-semibold text-xs hover:bg-primary-container transition-all disabled:opacity-50 shadow-xs cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#002720] dark:bg-[#20493F] text-white font-semibold text-xs hover:bg-[#173D35] transition-all disabled:opacity-50 shadow-xs cursor-pointer"
           >
             {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            Save Profile Settings
+            <span>Save Profile Settings</span>
           </button>
 
           <button
             type="button"
             onClick={signOut}
-            className="px-4 py-2 rounded-lg text-on-tertiary-container hover:bg-tertiary-fixed/20 text-xs font-semibold transition-colors cursor-pointer"
+            className="px-4 py-2 rounded-xl text-[#BA1A1A] hover:bg-[#FFDAD6]/40 text-xs font-semibold transition-colors cursor-pointer"
           >
             Sign Out
           </button>

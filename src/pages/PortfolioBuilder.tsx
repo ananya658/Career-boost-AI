@@ -15,7 +15,8 @@ import {
   Smartphone,
   Monitor,
   GraduationCap,
-  Download
+  Download,
+  Briefcase
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -84,20 +85,20 @@ export default function PortfolioBuilder() {
 
   const [projects, setProjects] = useState<PortfolioProject[]>([
     {
-      title: 'Real-Time SaaS Platform',
-      description: 'Engineered full-stack collaborative productivity suite with optimistic UI updates and PostgreSQL backend.',
+      title: 'Collaborative Task Workspace',
+      description: 'Built a full-stack collaborative productivity web application with real-time updates and PostgreSQL backend.',
       link: 'https://example.com/demo',
-      github: 'https://github.com/example/saas',
+      github: 'https://github.com/example/workspace',
       tags: 'React, TypeScript, Node.js, PostgreSQL'
     }
   ]);
 
   const [experience, setExperience] = useState<WorkExperience[]>([
     {
-      role: 'Full Stack Engineer',
+      role: 'Software Engineer',
       company: 'TechFlow Systems',
       duration: '2023 - Present',
-      highlights: 'Spearheaded migration to Next.js and Tailwind CSS, reducing average page load latency by 45%.'
+      highlights: 'Built responsive client web applications with React and Tailwind CSS, improving page load speed by 35%.'
     }
   ]);
 
@@ -105,7 +106,7 @@ export default function PortfolioBuilder() {
     {
       degree: 'B.S. in Computer Science',
       institution: 'State University',
-      year: '2022'
+      year: '2023'
     }
   ]);
 
@@ -148,54 +149,65 @@ export default function PortfolioBuilder() {
         }
 
         if (!existingPortfolio) {
-          const local = localStorage.getItem(`portfolio_${user.id}`);
-          if (local) existingPortfolio = JSON.parse(local) as PortfolioData;
+          const localStr = localStorage.getItem(`portfolio_${user.id}`);
+          if (localStr) {
+            try {
+              existingPortfolio = JSON.parse(localStr);
+            } catch {
+              // Ignore parse error
+            }
+          }
         }
 
         if (!existingPortfolio) {
           const profile = await getUserProfile(user.id);
+          const initialName =
+            profile?.full_name ||
+            (user.user_metadata?.full_name as string) ||
+            (user.user_metadata?.name as string) ||
+            defaultSlug;
+
           existingPortfolio = {
             slug: defaultSlug,
-            name: profile?.full_name || user.email?.split('@')[0] || 'Software Engineer',
-            headline: profile?.headline || 'Full Stack Engineer & Problem Solver',
-            bio: profile?.bio || 'Building scalable, accessible, and user-first web applications using modern cloud architectures.',
+            name: initialName,
+            headline: profile?.headline || 'Full Stack Engineer',
+            bio: profile?.bio || 'Passionate software developer focused on building intuitive, user-first web applications.',
             theme: 'modern',
-            skills: profile?.skills?.length ? profile.skills : ['React', 'TypeScript', 'Node.js', 'PostgreSQL', 'Tailwind CSS'],
+            skills: profile?.skills || ['React', 'TypeScript', 'Node.js', 'PostgreSQL'],
             projects: [
               {
-                title: 'High-Throughput Analytics Dashboard',
-                description: 'Real-time telemetry and charting application handling 50k+ daily events with React and Supabase.',
+                title: 'Real-Time Web Application',
+                description: 'Full-stack application built with React, TypeScript, and modern backend services.',
                 link: 'https://example.com',
-                github: 'https://github.com',
-                tags: 'React, Recharts, TypeScript'
+                github: 'https://github.com/example/project',
+                tags: 'React, TypeScript, Node.js'
               }
             ],
             experience: [
               {
                 role: 'Software Engineer',
-                company: 'TechCorp',
+                company: 'Tech Solutions',
                 duration: '2023 - Present',
-                highlights: 'Designed responsive user interfaces and GraphQL microservices with 99.9% uptime.'
+                highlights: 'Developed scalable frontend interfaces and integrated REST APIs.'
               }
             ],
             education: [
               {
-                degree: 'B.S. in Computer Science / Software Engineering',
-                institution: 'Tech Institute',
+                degree: 'B.S. in Computer Science',
+                institution: 'University',
                 year: '2023'
               }
             ],
             socialLinks: {
               email: user.email || '',
               github: 'https://github.com',
-              linkedin: 'https://linkedin.com',
-              website: 'https://example.com'
+              linkedin: 'https://linkedin.com'
             }
           };
         }
 
         if (isMounted && existingPortfolio) {
-          setSlug(existingPortfolio.slug);
+          setSlug(existingPortfolio.slug || defaultSlug);
           setName(existingPortfolio.name);
           setHeadline(existingPortfolio.headline);
           setBio(existingPortfolio.bio);
@@ -367,7 +379,7 @@ export default function PortfolioBuilder() {
   if (loading) {
     return (
       <div className="flex justify-center items-center py-24">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        <Loader2 className="w-8 h-8 animate-spin text-[#002720]" />
       </div>
     );
   }
@@ -375,21 +387,21 @@ export default function PortfolioBuilder() {
   const publicUrl = `/p/${slug}`;
 
   return (
-    <div className="space-y-6 pb-12 max-w-7xl mx-auto selection:bg-secondary-container selection:text-primary font-body-md">
-      {/* Top Header & Publishing Controls */}
+    <div className="space-y-6 pb-12 max-w-7xl mx-auto text-[#191C19] dark:text-[#EDF0EC]">
+      {/* Top Header & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="w-2 h-2 rounded-full bg-primary-container" />
-            <span className="font-label-sm text-label-sm uppercase tracking-wider text-secondary font-semibold">
-              Publication Studio
+            <span className="w-2 h-2 rounded-full bg-[#C96F50]" />
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#616B66] dark:text-[#9BAAA3]">
+              Portfolio Builder
             </span>
           </div>
-          <h1 className="font-headline-lg text-2xl sm:text-3xl font-serif text-primary tracking-tight">
-            Portfolio Builder
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#002720] dark:text-[#E8F0EC] tracking-tight">
+            Build Your Professional Portfolio
           </h1>
-          <p className="font-body-sm text-xs sm:text-sm text-on-surface-variant mt-0.5">
-            Structure and present case studies that highlight leadership and measurable outcomes.
+          <p className="text-xs sm:text-sm text-[#48534E] dark:text-[#9BAAA3] mt-1">
+            Enter your details, projects, and work history to create a live, mobile-responsive portfolio site to share with recruiters.
           </p>
         </div>
 
@@ -397,174 +409,185 @@ export default function PortfolioBuilder() {
           <button
             type="button"
             onClick={handleCopyShareLink}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant/40 bg-surface-container-lowest hover:bg-surface-container-low text-xs font-mono text-on-surface transition-colors cursor-pointer shadow-2xs"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-white dark:bg-[#1A221F] text-xs text-[#002720] dark:text-white font-medium hover:bg-[#F7F6F2] transition-colors cursor-pointer shadow-xs"
           >
-            {copiedLink ? <Check className="w-3.5 h-3.5 text-primary" /> : <Copy className="w-3.5 h-3.5" />}
-            {copiedLink ? 'Link Copied' : 'Share URL'}
+            {copiedLink ? <Check className="w-3.5 h-3.5 text-[#173D35]" /> : <Copy className="w-3.5 h-3.5" />}
+            <span>{copiedLink ? 'Link Copied!' : 'Copy Share Link'}</span>
           </button>
 
           <Link
             to={publicUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant/40 bg-surface-container-lowest hover:bg-surface-container-low text-on-surface text-xs font-mono transition-colors shadow-2xs"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-white dark:bg-[#1A221F] text-xs text-[#002720] dark:text-white font-medium hover:bg-[#F7F6F2] transition-colors shadow-xs"
           >
             <ExternalLink className="w-3.5 h-3.5" />
-            Live Preview
+            <span>Open Live Site</span>
           </Link>
 
           <button
             type="button"
             onClick={handleExportJson}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant/40 bg-surface-container-lowest hover:bg-surface-container-low text-on-surface text-xs font-mono transition-colors cursor-pointer shadow-2xs"
-            title="Download portfolio data as JSON"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-white dark:bg-[#1A221F] text-xs text-[#002720] dark:text-white font-medium hover:bg-[#F7F6F2] transition-colors cursor-pointer shadow-xs"
+            title="Download profile as JSON"
           >
             <Download className="w-3.5 h-3.5" />
-            Export JSON
+            <span>Export JSON</span>
           </button>
 
           <button
             type="button"
             disabled={saving}
             onClick={() => handleSave()}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-semibold hover:bg-primary-container disabled:opacity-50 transition-colors shadow-xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#002720] dark:bg-[#20493F] text-white text-xs font-semibold hover:bg-[#173D35] disabled:opacity-50 transition-colors shadow-xs cursor-pointer"
           >
             {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-            Save & Publish
+            <span>Save &amp; Publish</span>
           </button>
         </div>
       </div>
 
       {statusMessage && (
-        <div className="p-3.5 rounded-lg bg-secondary-container border border-primary/20 text-primary text-xs font-semibold flex items-center gap-2">
+        <div className="p-3.5 rounded-xl bg-[#DBE6D8] border border-[#002720]/20 text-[#002720] text-xs font-semibold flex items-center gap-2">
           <Check className="w-4 h-4 shrink-0" />
-          {statusMessage}
+          <span>{statusMessage}</span>
         </div>
       )}
 
       {/* Editor & Preview Grid */}
       <div className="grid lg:grid-cols-12 gap-6 items-start">
-        {/* Left Column: Form Editor (Stitch Pure White Work Surface) */}
+        {/* Left Column: Form Editor */}
         <div className="lg:col-span-6 space-y-5">
-          {/* Identity & Slug Settings */}
-          <div className="bg-surface-container-lowest rounded-xl p-5 sm:p-6 border border-outline-variant/30 space-y-4 shadow-sm">
-            <h2 className="font-headline-sm text-base font-serif text-primary flex items-center gap-2">
-              <Globe className="w-4 h-4 text-primary" />
-              Public URL & Theme
+          {/* Public Link & Theme */}
+          <div className="bg-white dark:bg-[#1A221F] rounded-2xl p-5 sm:p-6 border border-[#E5E3DC] dark:border-[#2D3934] space-y-4 shadow-xs">
+            <h2 className="font-serif text-base font-bold text-[#002720] dark:text-white flex items-center gap-2">
+              <Globe className="w-4 h-4 text-[#002720] dark:text-[#A7DFCE]" />
+              Public URL &amp; Design Theme
             </h2>
 
             <div className="grid sm:grid-cols-2 gap-4">
               <div>
-                <label className="block font-label-md text-xs font-semibold text-on-surface mb-1.5">
-                  Custom URL Slug
+                <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
+                  Your Custom URL
                 </label>
-                <div className="flex items-center rounded-lg border border-outline-variant/50 bg-surface-container-low px-3 py-2 text-xs">
-                  <span className="text-on-surface-variant font-mono">/p/</span>
+                <div className="flex items-center rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3 py-2 text-xs">
+                  <span className="text-[#616B66]">/p/</span>
                   <input
                     type="text"
                     value={slug}
                     onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
                     placeholder="your-name"
-                    className="flex-1 bg-transparent font-mono outline-none text-on-surface ml-1"
+                    className="flex-1 bg-transparent outline-none text-[#002720] dark:text-white ml-1 font-sans"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-label-md text-xs font-semibold text-on-surface mb-1.5">
-                  Visual Theme Template
+                <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
+                  Portfolio Style
                 </label>
                 <select
                   value={theme}
                   onChange={(e) => setTheme(e.target.value as 'modern' | 'executive' | 'creative' | 'cyber')}
-                  className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-low px-3 py-2 text-xs text-on-surface font-medium outline-none focus:border-primary focus:bg-surface-container-lowest transition-colors"
+                  className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3 py-2 text-xs text-[#002720] dark:text-white font-medium outline-none focus:border-[#002720] transition-colors"
                 >
-                  <option value="modern">Editorial Ivory (Default)</option>
-                  <option value="executive">Executive Slate</option>
-                  <option value="creative">Creative Forest</option>
+                  <option value="modern">Editorial Ivory (Clean &amp; Minimal)</option>
+                  <option value="executive">Executive Slate (High Contrast)</option>
+                  <option value="creative">Creative Forest (Earthy Green)</option>
                   <option value="cyber">Technical Monospace</option>
                 </select>
               </div>
             </div>
 
             <div>
-              <label className="block font-label-md text-xs font-semibold text-on-surface mb-1.5">
-                Full Display Name
+              <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
+                Full Name
               </label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Alex Developer"
-                className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-low px-3.5 py-2 text-xs text-on-surface outline-none focus:border-primary focus:bg-surface-container-lowest transition-colors"
+                className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3.5 py-2 text-xs text-[#002720] dark:text-white outline-none focus:border-[#002720] transition-colors"
               />
             </div>
 
             <div>
-              <label className="block font-label-md text-xs font-semibold text-on-surface mb-1.5">
+              <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
                 Professional Headline
               </label>
               <input
                 type="text"
                 value={headline}
                 onChange={(e) => setHeadline(e.target.value)}
-                placeholder="Full Stack Engineer | React, TypeScript, Cloud"
-                className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-low px-3.5 py-2 text-xs text-on-surface outline-none focus:border-primary focus:bg-surface-container-lowest transition-colors"
+                placeholder="Full Stack Software Engineer | React, TypeScript, Node.js"
+                className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3.5 py-2 text-xs text-[#002720] dark:text-white outline-none focus:border-[#002720] transition-colors"
               />
             </div>
 
             <div>
-              <label className="block font-label-md text-xs font-semibold text-on-surface mb-1.5">
-                About & Bio Summary
+              <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
+                Bio / About Me
               </label>
               <textarea
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
                 rows={3}
-                placeholder="Tell recruiters and visitors about your technical passion and achievements..."
-                className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-low p-3 text-xs text-on-surface outline-none focus:border-primary focus:bg-surface-container-lowest resize-none transition-colors leading-relaxed"
+                placeholder="Write a brief intro about yourself and what you love to build..."
+                className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] p-3 text-xs text-[#002720] dark:text-white outline-none focus:border-[#002720] resize-none transition-colors leading-relaxed"
               />
             </div>
 
             <div>
-              <label className="block font-label-md text-xs font-semibold text-on-surface mb-1.5">
-                Key Skills (Comma Separated)
+              <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
+                Key Skills (Comma separated)
               </label>
               <input
                 type="text"
                 value={skillsText}
                 onChange={(e) => setSkillsText(e.target.value)}
-                placeholder="React, TypeScript, Next.js, PostgreSQL, Docker, Tailwind CSS"
-                className="w-full rounded-lg border border-outline-variant/50 bg-surface-container-low px-3.5 py-2 text-xs text-on-surface outline-none focus:border-primary focus:bg-surface-container-lowest transition-colors"
+                placeholder="React, TypeScript, Next.js, Node.js, SQL, Docker"
+                className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3.5 py-2 text-xs text-[#002720] dark:text-white outline-none focus:border-[#002720] transition-colors"
               />
             </div>
           </div>
 
           {/* Featured Projects */}
-          <div className="bg-surface-container-lowest rounded-xl p-5 sm:p-6 border border-outline-variant/30 space-y-4 shadow-sm">
+          <div className="bg-white dark:bg-[#1A221F] rounded-2xl p-5 sm:p-6 border border-[#E5E3DC] dark:border-[#2D3934] space-y-4 shadow-xs">
             <div className="flex items-center justify-between">
-              <h2 className="font-headline-sm text-base font-serif text-primary">Featured Projects ({projects.length})</h2>
+              <h2 className="font-serif text-base font-bold text-[#002720] dark:text-white">
+                Featured Projects ({projects.length})
+              </h2>
               <button
                 type="button"
                 onClick={addProject}
-                className="inline-flex items-center gap-1 text-xs text-primary font-semibold hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs text-[#002720] dark:text-[#A7DFCE] font-semibold hover:underline cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" /> Add Project
+                <Plus className="w-3.5 h-3.5" />
+                Add Project
               </button>
             </div>
 
-            <div className="space-y-3">
-              {projects.map((proj, idx) => (
-                <div key={idx} className="p-4 rounded-lg bg-surface-container-low border border-outline-variant/30 space-y-2.5">
+            <div className="space-y-4">
+              {projects.map((proj, pIdx) => (
+                <div
+                  key={pIdx}
+                  className="p-4 rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] space-y-3 relative"
+                >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono font-semibold text-primary">Project #{idx + 1}</span>
-                    <button
-                      type="button"
-                      onClick={() => removeProject(idx)}
-                      className="text-on-surface-variant hover:text-error p-1 cursor-pointer transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <span className="text-xs font-bold text-[#002720] dark:text-white">
+                      Project #{pIdx + 1}
+                    </span>
+                    {projects.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeProject(pIdx)}
+                        className="text-[#616B66] hover:text-[#BA1A1A] transition-colors"
+                        title="Remove project"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
 
                   <input
@@ -572,47 +595,47 @@ export default function PortfolioBuilder() {
                     value={proj.title}
                     onChange={(e) => {
                       const updated = [...projects];
-                      updated[idx].title = e.target.value;
+                      updated[pIdx].title = e.target.value;
                       setProjects(updated);
                     }}
                     placeholder="Project Name"
-                    className="w-full rounded-lg border border-outline-variant/40 bg-surface-container-lowest px-3 py-1.5 text-xs text-on-surface outline-none focus:border-primary"
+                    className="w-full rounded-lg border border-[#E5E3DC] bg-white dark:bg-[#1A221F] px-3 py-1.5 text-xs text-[#002720] dark:text-white outline-none"
                   />
 
                   <textarea
+                    rows={2}
                     value={proj.description}
                     onChange={(e) => {
                       const updated = [...projects];
-                      updated[idx].description = e.target.value;
+                      updated[pIdx].description = e.target.value;
                       setProjects(updated);
                     }}
-                    rows={2}
-                    placeholder="Brief description of the problem solved, architecture, and impact..."
-                    className="w-full rounded-lg border border-outline-variant/40 bg-surface-container-lowest p-2.5 text-xs text-on-surface outline-none resize-none focus:border-primary"
+                    placeholder="Brief description of what you built and the impact..."
+                    className="w-full rounded-lg border border-[#E5E3DC] bg-white dark:bg-[#1A221F] p-2.5 text-xs text-[#002720] dark:text-white outline-none resize-none"
                   />
 
                   <div className="grid sm:grid-cols-2 gap-2">
                     <input
-                      type="url"
+                      type="text"
                       value={proj.link || ''}
                       onChange={(e) => {
                         const updated = [...projects];
-                        updated[idx].link = e.target.value;
+                        updated[pIdx].link = e.target.value;
                         setProjects(updated);
                       }}
                       placeholder="Live Demo URL (https://...)"
-                      className="rounded-lg border border-outline-variant/40 bg-surface-container-lowest px-3 py-1.5 text-xs text-on-surface outline-none focus:border-primary"
+                      className="rounded-lg border border-[#E5E3DC] bg-white dark:bg-[#1A221F] px-3 py-1.5 text-xs text-[#002720] dark:text-white outline-none"
                     />
                     <input
-                      type="url"
+                      type="text"
                       value={proj.github || ''}
                       onChange={(e) => {
                         const updated = [...projects];
-                        updated[idx].github = e.target.value;
+                        updated[pIdx].github = e.target.value;
                         setProjects(updated);
                       }}
-                      placeholder="GitHub Repository URL"
-                      className="rounded-lg border border-outline-variant/40 bg-surface-container-lowest px-3 py-1.5 text-xs text-on-surface outline-none focus:border-primary"
+                      placeholder="GitHub URL (https://...)"
+                      className="rounded-lg border border-[#E5E3DC] bg-white dark:bg-[#1A221F] px-3 py-1.5 text-xs text-[#002720] dark:text-white outline-none"
                     />
                   </div>
 
@@ -621,11 +644,11 @@ export default function PortfolioBuilder() {
                     value={proj.tags || ''}
                     onChange={(e) => {
                       const updated = [...projects];
-                      updated[idx].tags = e.target.value;
+                      updated[pIdx].tags = e.target.value;
                       setProjects(updated);
                     }}
-                    placeholder="Tags (e.g. Next.js, Supabase, Tailwind)"
-                    className="w-full rounded-lg border border-outline-variant/40 bg-surface-container-lowest px-3 py-1.5 text-xs text-on-surface outline-none focus:border-primary"
+                    placeholder="Tech Tags (e.g. React, Node.js, SQL)"
+                    className="w-full rounded-lg border border-[#E5E3DC] bg-white dark:bg-[#1A221F] px-3 py-1.5 text-xs text-[#002720] dark:text-white outline-none"
                   />
                 </div>
               ))}
@@ -633,30 +656,41 @@ export default function PortfolioBuilder() {
           </div>
 
           {/* Work Experience */}
-          <div className="bg-surface-container-lowest rounded-xl p-5 sm:p-6 border border-outline-variant/30 space-y-4 shadow-sm">
+          <div className="bg-white dark:bg-[#1A221F] rounded-2xl p-5 sm:p-6 border border-[#E5E3DC] dark:border-[#2D3934] space-y-4 shadow-xs">
             <div className="flex items-center justify-between">
-              <h2 className="font-headline-sm text-base font-serif text-primary">Work Experience ({experience.length})</h2>
+              <h2 className="font-serif text-base font-bold text-[#002720] dark:text-white flex items-center gap-2">
+                <Briefcase className="w-4 h-4 text-[#002720] dark:text-[#A7DFCE]" />
+                Work Experience ({experience.length})
+              </h2>
               <button
                 type="button"
                 onClick={addExperience}
-                className="inline-flex items-center gap-1 text-xs text-primary font-semibold hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs text-[#002720] dark:text-[#A7DFCE] font-semibold hover:underline cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" /> Add Experience
+                <Plus className="w-3.5 h-3.5" />
+                Add Position
               </button>
             </div>
 
-            <div className="space-y-3">
-              {experience.map((exp, idx) => (
-                <div key={idx} className="p-4 rounded-lg bg-surface-container-low border border-outline-variant/30 space-y-2.5">
+            <div className="space-y-4">
+              {experience.map((exp, eIdx) => (
+                <div
+                  key={eIdx}
+                  className="p-4 rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] space-y-3 relative"
+                >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono font-semibold text-primary">Experience #{idx + 1}</span>
-                    <button
-                      type="button"
-                      onClick={() => removeExperience(idx)}
-                      className="text-on-surface-variant hover:text-error p-1 cursor-pointer transition-colors"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                    <span className="text-xs font-bold text-[#002720] dark:text-white">
+                      Position #{eIdx + 1}
+                    </span>
+                    {experience.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeExperience(eIdx)}
+                        className="text-[#616B66] hover:text-[#BA1A1A] transition-colors"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
 
                   <div className="grid sm:grid-cols-3 gap-2">
@@ -665,212 +699,245 @@ export default function PortfolioBuilder() {
                       value={exp.role}
                       onChange={(e) => {
                         const updated = [...experience];
-                        updated[idx].role = e.target.value;
+                        updated[eIdx].role = e.target.value;
                         setExperience(updated);
                       }}
-                      placeholder="Role Title"
-                      className="rounded-lg border border-outline-variant/40 bg-surface-container-lowest px-3 py-1.5 text-xs text-on-surface outline-none focus:border-primary sm:col-span-1"
+                      placeholder="Role (e.g. Frontend Dev)"
+                      className="rounded-lg border border-[#E5E3DC] bg-white dark:bg-[#1A221F] px-3 py-1.5 text-xs text-[#002720] dark:text-white outline-none"
                     />
                     <input
                       type="text"
                       value={exp.company}
                       onChange={(e) => {
                         const updated = [...experience];
-                        updated[idx].company = e.target.value;
+                        updated[eIdx].company = e.target.value;
                         setExperience(updated);
                       }}
-                      placeholder="Company Name"
-                      className="rounded-lg border border-outline-variant/40 bg-surface-container-lowest px-3 py-1.5 text-xs text-on-surface outline-none focus:border-primary sm:col-span-1"
+                      placeholder="Company"
+                      className="rounded-lg border border-[#E5E3DC] bg-white dark:bg-[#1A221F] px-3 py-1.5 text-xs text-[#002720] dark:text-white outline-none"
                     />
                     <input
                       type="text"
                       value={exp.duration}
                       onChange={(e) => {
                         const updated = [...experience];
-                        updated[idx].duration = e.target.value;
+                        updated[eIdx].duration = e.target.value;
                         setExperience(updated);
                       }}
-                      placeholder="2022 - Present"
-                      className="rounded-lg border border-outline-variant/40 bg-surface-container-lowest px-3 py-1.5 text-xs text-on-surface outline-none focus:border-primary sm:col-span-1"
+                      placeholder="e.g. 2022 - Present"
+                      className="rounded-lg border border-[#E5E3DC] bg-white dark:bg-[#1A221F] px-3 py-1.5 text-xs text-[#002720] dark:text-white outline-none"
                     />
                   </div>
 
                   <textarea
+                    rows={2}
                     value={exp.highlights}
                     onChange={(e) => {
                       const updated = [...experience];
-                      updated[idx].highlights = e.target.value;
+                      updated[eIdx].highlights = e.target.value;
                       setExperience(updated);
                     }}
-                    rows={2}
-                    placeholder="Key impact, accomplishments, and technologies used..."
-                    className="w-full rounded-lg border border-outline-variant/40 bg-surface-container-lowest p-2.5 text-xs text-on-surface outline-none resize-none focus:border-primary"
+                    placeholder="Key contributions and achievements..."
+                    className="w-full rounded-lg border border-[#E5E3DC] bg-white dark:bg-[#1A221F] p-2.5 text-xs text-[#002720] dark:text-white outline-none resize-none"
                   />
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Social & Contact Links */}
-          <div className="bg-surface-container-lowest rounded-xl p-5 sm:p-6 border border-outline-variant/30 space-y-4 shadow-sm">
-            <h2 className="font-headline-sm text-base font-serif text-primary">Social Links & Contact</h2>
+          {/* Social & Contact */}
+          <div className="bg-white dark:bg-[#1A221F] rounded-2xl p-5 sm:p-6 border border-[#E5E3DC] dark:border-[#2D3934] space-y-4 shadow-xs">
+            <h2 className="font-serif text-base font-bold text-[#002720] dark:text-white">
+              Contact &amp; Social Links
+            </h2>
+
             <div className="grid sm:grid-cols-2 gap-3">
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Work Email (public contact)"
-                className="rounded-lg border border-outline-variant/50 bg-surface-container-low px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
-              />
-              <input
-                type="url"
-                value={github}
-                onChange={(e) => setGithub(e.target.value)}
-                placeholder="GitHub Profile URL"
-                className="rounded-lg border border-outline-variant/50 bg-surface-container-low px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
-              />
-              <input
-                type="url"
-                value={linkedin}
-                onChange={(e) => setLinkedin(e.target.value)}
-                placeholder="LinkedIn Profile URL"
-                className="rounded-lg border border-outline-variant/50 bg-surface-container-low px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
-              />
-              <input
-                type="url"
-                value={website}
-                onChange={(e) => setWebsite(e.target.value)}
-                placeholder="Personal Website URL"
-                className="rounded-lg border border-outline-variant/50 bg-surface-container-low px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
-              />
+              <div>
+                <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1">Email</label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="alex@example.com"
+                  className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3 py-2 text-xs text-[#002720] dark:text-white outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1">GitHub URL</label>
+                <input
+                  type="text"
+                  value={github}
+                  onChange={(e) => setGithub(e.target.value)}
+                  placeholder="https://github.com/yourhandle"
+                  className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3 py-2 text-xs text-[#002720] dark:text-white outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1">LinkedIn URL</label>
+                <input
+                  type="text"
+                  value={linkedin}
+                  onChange={(e) => setLinkedin(e.target.value)}
+                  placeholder="https://linkedin.com/in/yourhandle"
+                  className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3 py-2 text-xs text-[#002720] dark:text-white outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1">Personal Website</label>
+                <input
+                  type="text"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                  placeholder="https://yourwebsite.com"
+                  className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3 py-2 text-xs text-[#002720] dark:text-white outline-none"
+                />
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Right Column: Live Responsive Preview Frame */}
-        <div className="lg:col-span-6 sticky top-4 space-y-3">
-          <div className="bg-surface-container-lowest rounded-xl p-4 border border-outline-variant/30 flex items-center justify-between shadow-sm">
-            <span className="font-label-sm text-xs font-semibold text-secondary uppercase tracking-wider flex items-center gap-1.5">
-              <Eye className="w-3.5 h-3.5 text-primary" /> Live Document Preview
+        {/* Right Column: Live Interactive Preview */}
+        <div className="lg:col-span-6 space-y-4 sticky top-6">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#616B66] dark:text-[#9BAAA3]">
+              Live Preview
             </span>
-
-            <div className="flex items-center gap-1 bg-surface-container p-1 rounded-lg border border-outline-variant/30">
+            <div className="flex items-center gap-1 bg-[#F7F6F2] dark:bg-[#202925] p-1 rounded-xl border border-[#E5E3DC] dark:border-[#2D3934]">
               <button
                 type="button"
                 onClick={() => setPreviewDevice('desktop')}
-                className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                  previewDevice === 'desktop' ? 'bg-surface-container-lowest text-primary shadow-2xs' : 'text-on-surface-variant'
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                  previewDevice === 'desktop'
+                    ? 'bg-white dark:bg-[#1A221F] text-[#002720] dark:text-white shadow-2xs'
+                    : 'text-[#616B66]'
                 }`}
-                title="Desktop View"
+                title="Desktop Preview"
               >
-                <Monitor className="w-3.5 h-3.5" />
+                <Monitor className="w-4 h-4" />
               </button>
               <button
                 type="button"
                 onClick={() => setPreviewDevice('mobile')}
-                className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                  previewDevice === 'mobile' ? 'bg-surface-container-lowest text-primary shadow-2xs' : 'text-on-surface-variant'
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                  previewDevice === 'mobile'
+                    ? 'bg-white dark:bg-[#1A221F] text-[#002720] dark:text-white shadow-2xs'
+                    : 'text-[#616B66]'
                 }`}
-                title="Mobile View"
+                title="Mobile Preview"
               >
-                <Smartphone className="w-3.5 h-3.5" />
+                <Smartphone className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          {/* Mock Canvas Container */}
+          {/* Browser Shell Preview */}
           <div
-            className={`mx-auto bg-surface border border-outline-variant/40 rounded-xl overflow-hidden transition-all duration-300 shadow-sm ${
-              previewDevice === 'mobile' ? 'max-w-sm' : 'w-full'
+            className={`mx-auto bg-white dark:bg-[#18211E] rounded-2xl border border-[#E5E3DC] dark:border-[#2D3934] shadow-sm overflow-hidden transition-all duration-300 ${
+              previewDevice === 'mobile' ? 'max-w-[360px]' : 'w-full'
             }`}
           >
-            <div className="p-6 sm:p-8 space-y-6">
-              {/* Profile Card Header */}
-              <div className="border-b border-outline-variant/30 pb-5 space-y-2">
-                <span className="font-label-sm text-[10px] uppercase tracking-wider text-secondary font-semibold">
-                  Verified Candidate Portfolio
-                </span>
-                <h3 className="font-headline-lg text-2xl font-serif text-primary leading-tight">
-                  {name || 'Candidate Name'}
-                </h3>
-                <p className="font-body-sm text-xs font-medium text-on-surface">
-                  {headline || 'Professional Headline'}
+            {/* Chrome Bar */}
+            <div className="bg-[#F7F6F2] dark:bg-[#1F2724] px-4 py-2.5 border-b border-[#E5E3DC] dark:border-[#2D3934] flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#E58373]" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#E5C269]" />
+                <span className="w-2.5 h-2.5 rounded-full bg-[#75C88E]" />
+              </div>
+              <div className="text-[11px] font-mono text-[#616B66] bg-white dark:bg-[#1A221F] px-3 py-0.5 rounded-md border border-[#E5E3DC] dark:border-[#2D3934]">
+                careerboost.ai/p/{slug || 'preview'}
+              </div>
+              <div className="w-8" />
+            </div>
+
+            {/* Rendered Portfolio Preview */}
+            <div className="p-6 sm:p-8 space-y-6 max-h-[700px] overflow-y-auto">
+              <div className="space-y-2">
+                <h1 className="font-serif text-2xl font-bold text-[#002720] dark:text-white">
+                  {name || 'Your Name'}
+                </h1>
+                <p className="text-xs font-semibold text-[#173D35] dark:text-[#88D3BF]">
+                  {headline || 'Your Title & Focus'}
                 </p>
-                <p className="font-body-sm text-xs text-on-surface-variant leading-relaxed">
-                  {bio || 'Candidate summary and engineering perspective...'}
+                <p className="text-xs text-[#48534E] dark:text-[#A1B2A9] leading-relaxed">
+                  {bio || 'Your bio will appear here...'}
                 </p>
 
-                {/* Social Badges */}
-                <div className="flex flex-wrap gap-2 pt-2">
+                {/* Social Links Bar */}
+                <div className="flex flex-wrap items-center gap-3 pt-2 text-xs text-[#002720] dark:text-[#A7DFCE]">
                   {email && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-mono text-primary bg-secondary-container px-2 py-0.5 rounded">
-                      <Mail className="w-3 h-3" /> {email}
+                    <span className="flex items-center gap-1">
+                      <Mail className="w-3.5 h-3.5" /> {email}
                     </span>
                   )}
                   {github && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-mono text-on-surface-variant bg-surface-container px-2 py-0.5 rounded">
-                      <Github className="w-3 h-3" /> GitHub
+                    <span className="flex items-center gap-1">
+                      <Github className="w-3.5 h-3.5" /> GitHub
                     </span>
                   )}
                   {linkedin && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-mono text-on-surface-variant bg-surface-container px-2 py-0.5 rounded">
-                      <Linkedin className="w-3 h-3" /> LinkedIn
+                    <span className="flex items-center gap-1">
+                      <Linkedin className="w-3.5 h-3.5" /> LinkedIn
                     </span>
                   )}
                 </div>
               </div>
 
               {/* Skills */}
-              <div className="space-y-2">
-                <span className="font-label-sm text-[10px] uppercase tracking-wider text-secondary font-semibold block">
-                  Core Skills
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {(skillsText ? skillsText.split(',').map((s) => s.trim()).filter(Boolean) : ['React', 'TypeScript', 'Node.js']).map((s) => (
-                    <span key={s} className="px-2.5 py-0.5 rounded-md bg-secondary-container text-primary text-xs font-sans font-medium border border-primary/10">
-                      {s}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              {/* Projects Preview */}
-              <div className="space-y-3">
-                <span className="font-label-sm text-[10px] uppercase tracking-wider text-secondary font-semibold block">
-                  Featured Case Studies ({projects.length})
-                </span>
-                {projects.map((p, idx) => (
-                  <div key={idx} className="p-4 rounded-lg bg-surface-container-lowest border border-outline-variant/30 space-y-1.5 shadow-2xs">
-                    <h4 className="font-headline-sm text-sm font-serif text-primary font-medium">{p.title || `Project #${idx + 1}`}</h4>
-                    <p className="font-body-sm text-xs text-on-surface-variant leading-relaxed">{p.description || 'Project description and quantifiable outcomes...'}</p>
-                    {p.tags && (
-                      <div className="flex flex-wrap gap-1 pt-1">
-                        {p.tags.split(',').map((t) => (
-                          <span key={t} className="text-[10px] font-mono bg-surface-container text-on-surface-variant px-1.5 py-0.5 rounded">
-                            {t.trim()}
-                          </span>
-                        ))}
-                      </div>
-                    )}
+              {skillsText && (
+                <div className="space-y-2 pt-2 border-t border-[#E5E3DC]/70 dark:border-[#2D3934]">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#616B66]">Skills</h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {skillsText.split(',').map((s) => s.trim()).filter(Boolean).map((skill) => (
+                      <span key={skill} className="px-2 py-0.5 rounded-md bg-[#DBE6D8] text-[#002720] text-[11px] font-medium">
+                        {skill}
+                      </span>
+                    ))}
                   </div>
-                ))}
-              </div>
+                </div>
+              )}
 
-              {/* Experience Preview */}
-              {experience.length > 0 && (
-                <div className="space-y-3">
-                  <span className="font-label-sm text-[10px] uppercase tracking-wider text-secondary font-semibold block">
-                    Career Timeline
-                  </span>
-                  {experience.map((exp, idx) => (
-                    <div key={idx} className="p-3.5 rounded-lg bg-surface-container-lowest border border-outline-variant/30 space-y-1 shadow-2xs">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-primary font-sans">{exp.role || 'Role'} · {exp.company || 'Company'}</span>
-                        <span className="text-[10px] font-mono text-on-surface-variant">{exp.duration}</span>
+              {/* Projects */}
+              {projects.length > 0 && (
+                <div className="space-y-3 pt-2 border-t border-[#E5E3DC]/70 dark:border-[#2D3934]">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#616B66]">Projects</h3>
+                  <div className="space-y-2.5">
+                    {projects.map((proj, idx) => (
+                      <div key={idx} className="p-3 bg-[#F7F6F2] dark:bg-[#202925] rounded-xl space-y-1 text-xs">
+                        <div className="font-bold text-[#002720] dark:text-white">
+                          {proj.title || `Project #${idx + 1}`}
+                        </div>
+                        <p className="text-[#48534E] dark:text-[#A1B2A9] text-[11px] leading-relaxed">
+                          {proj.description}
+                        </p>
+                        {proj.tags && (
+                          <div className="text-[10px] text-[#616B66] font-medium pt-0.5">
+                            {proj.tags}
+                          </div>
+                        )}
                       </div>
-                      <p className="font-body-sm text-xs text-on-surface-variant leading-relaxed">{exp.highlights}</p>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Experience */}
+              {experience.length > 0 && (
+                <div className="space-y-3 pt-2 border-t border-[#E5E3DC]/70 dark:border-[#2D3934]">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#616B66]">Experience</h3>
+                  <div className="space-y-2.5">
+                    {experience.map((exp, idx) => (
+                      <div key={idx} className="space-y-0.5 text-xs">
+                        <div className="font-bold text-[#002720] dark:text-white">
+                          {exp.role} • {exp.company}
+                        </div>
+                        <span className="text-[10px] text-[#616B66]">{exp.duration}</span>
+                        <p className="text-[11px] text-[#48534E] dark:text-[#A1B2A9] pt-0.5">{exp.highlights}</p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
