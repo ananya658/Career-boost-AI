@@ -103,7 +103,8 @@ async function parseResumeHandler(req, res) {
         });
     });
 
-    const file = Array.isArray(data.files.file) ? data.files.file[0] : data.files.file;
+    const rawFile = data.files.file || data.files.resume || (Object.values(data.files)[0]);
+    const file = Array.isArray(rawFile) ? rawFile[0] : rawFile;
 
     if (!file || !file.filepath) {
         return res.status(400).json({ error: 'No file uploaded' });
@@ -823,6 +824,7 @@ const routeMap = {
     'ai-status': aiStatusRoute,
     'ai-evaluate-interview': aiEvaluateInterviewRoute,
     'ai-analyze-resume': aiAnalyzeResumeRoute,
+    'analyze-resume': aiAnalyzeResumeRoute,
     profile: profileRoute,
     jobs: jobsRoute,
     saved_jobs: savedJobsRoute,
@@ -833,6 +835,7 @@ const routeMap = {
     portfolios: portfoliosRoute,
     user_activities: userActivitiesRoute,
     'parse-resume': parseResumeHandler,
+    'parse-resume-file': parseResumeHandler,
     health: (req, res) =>
         res.status(200).json({
             status: 'ok',
@@ -855,7 +858,7 @@ export default async function handler(req, res) {
     }
 
     try {
-        if (routeName !== 'parse-resume') {
+        if (routeName !== 'parse-resume' && routeName !== 'parse-resume-file') {
             await parseRequestBody(req);
         }
 

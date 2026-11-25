@@ -154,7 +154,32 @@ export default function ResumeAnalyzer() {
         return;
       }
       title = file.name.replace(/\.[^/.]+$/, '');
-      content = `Resume File: ${file.name}\n${content || 'Extracted technical resume text for evaluation.'}`;
+      let parsedFromFile = '';
+      if (token) {
+        try {
+          const formData = new FormData();
+          formData.append('file', file);
+          const parseRes = await fetch('/api/parse-resume', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+            body: formData,
+          });
+          if (parseRes.ok) {
+            const data = await parseRes.json();
+            parsedFromFile = data.text || '';
+          }
+        } catch {
+          // Fallback to client file read
+        }
+      }
+      if (!parsedFromFile) {
+        try {
+          parsedFromFile = await file.text();
+        } catch {
+          parsedFromFile = '';
+        }
+      }
+      content = parsedFromFile.trim() || content || `Technical resume for ${title}`;
     }
 
     if (!content) {
@@ -182,7 +207,7 @@ export default function ResumeAnalyzer() {
       let finalSuggestions = parsed.suggestions;
 
       try {
-        const aiRes = await fetch('/api/analyze-resume', {
+        const aiRes = await fetch('/api/ai-analyze-resume', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
