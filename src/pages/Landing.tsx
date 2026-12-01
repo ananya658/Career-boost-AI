@@ -12,13 +12,9 @@ import {
   Sparkles,
   Menu,
   X,
-  Target,
   Check,
-  TrendingUp,
   Clock,
-  ExternalLink,
-  ChevronRight,
-  ShieldCheck
+  ChevronRight
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -383,7 +379,7 @@ export default function Landing() {
                       Compare your skills directly with job descriptions.
                     </h3>
                     <p className="text-sm text-[#48534E] dark:text-[#A1B2A9] leading-relaxed">
-                      Paste any job description or browse curated openings. We analyze exact skill matches, highlight missing qualifications, and calculate your compatibility score.
+                      Paste any job description or browse starter roles. We analyze exact skill matches, highlight missing skills, and calculate your match score.
                     </p>
                     <div className="space-y-2 pt-2">
                       <div className="flex items-center gap-2 text-xs text-[#191C19] dark:text-[#D7E3DC] font-medium">

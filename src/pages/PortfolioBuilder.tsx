@@ -8,7 +8,6 @@ import {
   Globe,
   Copy,
   Check,
-  Eye,
   Github,
   Linkedin,
   Mail,
@@ -16,12 +15,18 @@ import {
   Monitor,
   GraduationCap,
   Download,
-  Briefcase
+  Briefcase,
+  AlertCircle
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getUserProfile, awardXp, subscribeToUserChanges, logUserActivity } from '../lib/database';
-import supabase, { isSupabaseConfigured } from '../lib/supabase';
+import {
+  getUserProfile,
+  getUserPortfolio,
+  saveUserPortfolio,
+  subscribeToUserChanges,
+  logUserActivity
+} from '../lib/database';
 
 interface PortfolioProject {
   title: string;
@@ -70,7 +75,7 @@ export default function PortfolioBuilder() {
   const [saving, setSaving] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
   const [slug, setSlug] = useState('');
   const [name, setName] = useState('');
@@ -87,8 +92,8 @@ export default function PortfolioBuilder() {
     {
       title: 'Collaborative Task Workspace',
       description: 'Built a full-stack collaborative productivity web application with real-time updates and PostgreSQL backend.',
-      link: 'https://example.com/demo',
-      github: 'https://github.com/example/workspace',
+      link: '',
+      github: '',
       tags: 'React, TypeScript, Node.js, PostgreSQL'
     }
   ]);
@@ -123,40 +128,22 @@ export default function PortfolioBuilder() {
         const defaultSlug = `${(user.email ?? 'dev').split('@')[0]}`.toLowerCase().replace(/[^a-z0-9-]/g, '');
 
         let existingPortfolio: PortfolioData | null = null;
+        const dbPortfolio = await getUserPortfolio(user.id);
 
-        if (isSupabaseConfigured) {
-          const { data } = await supabase
-            .from('portfolios')
-            .select('*')
-            .eq('user_id', user.id)
-            .maybeSingle();
-
-          if (data) {
-            existingPortfolio = {
-              id: data.id,
-              slug: data.slug,
-              name: data.name,
-              headline: data.title || '',
-              bio: data.bio || '',
-              theme: data.theme || 'modern',
-              skills: data.skills || [],
-              projects: data.projects || [],
-              experience: data.experience || [],
-              education: data.education || [],
-              socialLinks: data.social_links || { email: user.email || '' },
-            };
-          }
-        }
-
-        if (!existingPortfolio) {
-          const localStr = localStorage.getItem(`portfolio_${user.id}`);
-          if (localStr) {
-            try {
-              existingPortfolio = JSON.parse(localStr);
-            } catch {
-              // Ignore parse error
-            }
-          }
+        if (dbPortfolio) {
+          existingPortfolio = {
+            id: dbPortfolio.id,
+            slug: dbPortfolio.slug,
+            name: dbPortfolio.name,
+            headline: dbPortfolio.title || '',
+            bio: dbPortfolio.bio || '',
+            theme: (dbPortfolio.theme as PortfolioData['theme']) || 'modern',
+            skills: dbPortfolio.skills || [],
+            projects: (dbPortfolio.projects as PortfolioProject[]) || [],
+            experience: (dbPortfolio.experience as WorkExperience[]) || [],
+            education: (dbPortfolio.education as EducationItem[]) || [],
+            socialLinks: (dbPortfolio.social_links as PortfolioData['socialLinks']) || { email: user.email || '' },
+          };
         }
 
         if (!existingPortfolio) {
@@ -170,25 +157,25 @@ export default function PortfolioBuilder() {
           existingPortfolio = {
             slug: defaultSlug,
             name: initialName,
-            headline: profile?.headline || 'Full Stack Engineer',
-            bio: profile?.bio || 'Passionate software developer focused on building intuitive, user-first web applications.',
+            headline: profile?.headline || 'Full Stack Developer',
+            bio: profile?.bio || 'Software developer focused on building clean, user-friendly web applications.',
             theme: 'modern',
             skills: profile?.skills || ['React', 'TypeScript', 'Node.js', 'PostgreSQL'],
             projects: [
               {
                 title: 'Real-Time Web Application',
                 description: 'Full-stack application built with React, TypeScript, and modern backend services.',
-                link: 'https://example.com',
-                github: 'https://github.com/example/project',
+                link: '',
+                github: '',
                 tags: 'React, TypeScript, Node.js'
               }
             ],
             experience: [
               {
-                role: 'Software Engineer',
+                role: 'Software Developer',
                 company: 'Tech Solutions',
                 duration: '2023 - Present',
-                highlights: 'Developed scalable frontend interfaces and integrated REST APIs.'
+                highlights: 'Developed responsive frontend interfaces and integrated REST APIs.'
               }
             ],
             education: [
@@ -200,8 +187,8 @@ export default function PortfolioBuilder() {
             ],
             socialLinks: {
               email: user.email || '',
-              github: 'https://github.com',
-              linkedin: 'https://linkedin.com'
+              github: '',
+              linkedin: ''
             }
           };
         }
@@ -276,64 +263,44 @@ export default function PortfolioBuilder() {
     setSaving(true);
     setStatusMessage(null);
 
-    const cleanSlug = (slug || user.email?.split('@')[0] || 'dev').toLowerCase().replace(/[^a-z0-9-]/g, '');
+    const cleanSlug = (slug || user.email?.split('@')[0] || 'dev').toLowerCase().replace(/[^a-z0-9-]/g, '') || `user-${user.id.slice(0, 6)}`;
     const cleanSkills = skillsText
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
 
-    const portfolioRecord: PortfolioData = {
-      slug: cleanSlug,
-      name: name.trim() || 'Software Engineer',
-      headline: headline.trim(),
-      bio: bio.trim(),
-      theme,
-      skills: cleanSkills,
-      projects,
-      experience,
-      education,
-      socialLinks: {
-        email: email.trim(),
-        github: github.trim() || undefined,
-        linkedin: linkedin.trim() || undefined,
-        website: website.trim() || undefined,
-      },
-    };
+    try {
+      await saveUserPortfolio(user.id, {
+        slug: cleanSlug,
+        name: name.trim() || 'Software Developer',
+        title: headline.trim(),
+        bio: bio.trim(),
+        theme,
+        skills: cleanSkills,
+        projects,
+        experience,
+        education,
+        social_links: {
+          email: email.trim() || undefined,
+          github: github.trim() || undefined,
+          linkedin: linkedin.trim() || undefined,
+          website: website.trim() || undefined,
+        },
+        published: true,
+      });
 
-    localStorage.setItem(`public_portfolio_${cleanSlug}`, JSON.stringify(portfolioRecord));
-    localStorage.setItem(`portfolio_${user.id}`, JSON.stringify(portfolioRecord));
-
-    if (isSupabaseConfigured) {
-      try {
-        await supabase.from('portfolios').upsert(
-          {
-            user_id: user.id,
-            slug: cleanSlug,
-            name: portfolioRecord.name,
-            title: portfolioRecord.headline,
-            bio: portfolioRecord.bio,
-            skills: portfolioRecord.skills,
-            projects: portfolioRecord.projects,
-            experience: portfolioRecord.experience,
-            education: portfolioRecord.education,
-            social_links: portfolioRecord.socialLinks,
-            theme: portfolioRecord.theme,
-            published: true,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'user_id' }
-        );
-      } catch (err) {
-        console.warn('Supabase portfolio sync error:', err);
-      }
+      setSlug(cleanSlug);
+      await logUserActivity(user.id, 'portfolio_published', `Published portfolio at /p/${cleanSlug}`);
+      setStatusMessage({ text: 'Portfolio published and saved to your account.', type: 'success' });
+      setTimeout(() => setStatusMessage(null), 4000);
+    } catch (saveErr: unknown) {
+      setStatusMessage({
+        text: saveErr instanceof Error ? saveErr.message : 'Could not save your portfolio. Please try again.',
+        type: 'error',
+      });
+    } finally {
+      setSaving(false);
     }
-
-    await awardXp(user.id, 60);
-    await logUserActivity(user.id, 'portfolio_published', `Published live portfolio at /p/${cleanSlug}`);
-
-    setStatusMessage('Portfolio successfully published & saved!');
-    setTimeout(() => setStatusMessage(null), 4000);
-    setSaving(false);
   };
 
   const handleCopyShareLink = () => {
@@ -448,9 +415,19 @@ export default function PortfolioBuilder() {
       </div>
 
       {statusMessage && (
-        <div className="p-3.5 rounded-xl bg-[#DBE6D8] border border-[#002720]/20 text-[#002720] text-xs font-semibold flex items-center gap-2">
-          <Check className="w-4 h-4 shrink-0" />
-          <span>{statusMessage}</span>
+        <div
+          className={`p-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+            statusMessage.type === 'success'
+              ? 'bg-[#DBE6D8] border-[#002720]/20 text-[#002720]'
+              : 'bg-[#FFDAD6] border-[#FFDAD6] text-[#BA1A1A]'
+          }`}
+        >
+          {statusMessage.type === 'success' ? (
+            <Check className="w-4 h-4 shrink-0" />
+          ) : (
+            <AlertCircle className="w-4 h-4 shrink-0" />
+          )}
+          <span>{statusMessage.text}</span>
         </div>
       )}
 
@@ -491,10 +468,10 @@ export default function PortfolioBuilder() {
                   onChange={(e) => setTheme(e.target.value as 'modern' | 'executive' | 'creative' | 'cyber')}
                   className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3 py-2 text-xs text-[#002720] dark:text-white font-medium outline-none focus:border-[#002720] transition-colors"
                 >
-                  <option value="modern">Editorial Ivory (Clean &amp; Minimal)</option>
-                  <option value="executive">Executive Slate (High Contrast)</option>
-                  <option value="creative">Creative Forest (Earthy Green)</option>
-                  <option value="cyber">Technical Monospace</option>
+                  <option value="modern">Clean Ivory (Light &amp; Minimal)</option>
+                  <option value="executive">Classic Slate (High Contrast)</option>
+                  <option value="creative">Warm Forest (Soft Green)</option>
+                  <option value="cyber">Technical Mono (Dark Code)</option>
                 </select>
               </div>
             </div>
@@ -745,6 +722,84 @@ export default function PortfolioBuilder() {
             </div>
           </div>
 
+          {/* Education */}
+          <div className="bg-white dark:bg-[#1A221F] rounded-2xl p-5 sm:p-6 border border-[#E5E3DC] dark:border-[#2D3934] space-y-4 shadow-xs">
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif text-base font-bold text-[#002720] dark:text-white flex items-center gap-2">
+                <GraduationCap className="w-4 h-4 text-[#002720] dark:text-[#A7DFCE]" />
+                Education ({education.length})
+              </h2>
+              <button
+                type="button"
+                onClick={addEducation}
+                className="inline-flex items-center gap-1 text-xs text-[#002720] dark:text-[#A7DFCE] font-semibold hover:underline cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add Education
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {education.map((edu, edIdx) => (
+                <div
+                  key={edIdx}
+                  className="p-4 rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] space-y-2.5"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#002720] dark:text-white">
+                      Education #{edIdx + 1}
+                    </span>
+                    {education.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeEducation(edIdx)}
+                        className="text-[#616B66] hover:text-[#BA1A1A] transition-colors cursor-pointer"
+                        title="Remove education"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid sm:grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      value={edu.degree}
+                      onChange={(e) => {
+                        const updated = [...education];
+                        updated[edIdx].degree = e.target.value;
+                        setEducation(updated);
+                      }}
+                      placeholder="Degree or Certificate"
+                      className="rounded-lg border border-[#E5E3DC] bg-white dark:bg-[#1A221F] px-3 py-1.5 text-xs text-[#002720] dark:text-white outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={edu.institution}
+                      onChange={(e) => {
+                        const updated = [...education];
+                        updated[edIdx].institution = e.target.value;
+                        setEducation(updated);
+                      }}
+                      placeholder="School / University"
+                      className="rounded-lg border border-[#E5E3DC] bg-white dark:bg-[#1A221F] px-3 py-1.5 text-xs text-[#002720] dark:text-white outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={edu.year}
+                      onChange={(e) => {
+                        const updated = [...education];
+                        updated[edIdx].year = e.target.value;
+                        setEducation(updated);
+                      }}
+                      placeholder="Year (e.g. 2024)"
+                      className="rounded-lg border border-[#E5E3DC] bg-white dark:bg-[#1A221F] px-3 py-1.5 text-xs text-[#002720] dark:text-white outline-none"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
           {/* Social & Contact */}
           <div className="bg-white dark:bg-[#1A221F] rounded-2xl p-5 sm:p-6 border border-[#E5E3DC] dark:border-[#2D3934] space-y-4 shadow-xs">
             <h2 className="font-serif text-base font-bold text-[#002720] dark:text-white">
@@ -853,15 +908,25 @@ export default function PortfolioBuilder() {
             </div>
 
             {/* Rendered Portfolio Preview */}
-            <div className="p-6 sm:p-8 space-y-6 max-h-[700px] overflow-y-auto">
+            <div
+              className={`p-6 sm:p-8 space-y-6 max-h-[700px] overflow-y-auto transition-colors ${
+                theme === 'cyber'
+                  ? 'bg-[#121917] text-[#E8F0EC] font-mono'
+                  : theme === 'executive'
+                  ? 'bg-[#F3F5F7] text-[#111827]'
+                  : theme === 'creative'
+                  ? 'bg-[#F2F6F0] text-[#0F241E]'
+                  : 'bg-white dark:bg-[#18211E] text-[#191C19] dark:text-[#EDF0EC]'
+              }`}
+            >
               <div className="space-y-2">
-                <h1 className="font-serif text-2xl font-bold text-[#002720] dark:text-white">
+                <h1 className={`text-2xl font-bold ${theme === 'cyber' ? 'font-mono text-[#77CBB5]' : 'font-serif text-[#002720] dark:text-white'}`}>
                   {name || 'Your Name'}
                 </h1>
-                <p className="text-xs font-semibold text-[#173D35] dark:text-[#88D3BF]">
+                <p className={`text-xs font-semibold ${theme === 'cyber' ? 'text-[#A7DFCE]' : 'text-[#173D35] dark:text-[#88D3BF]'}`}>
                   {headline || 'Your Title & Focus'}
                 </p>
-                <p className="text-xs text-[#48534E] dark:text-[#A1B2A9] leading-relaxed">
+                <p className={`text-xs leading-relaxed ${theme === 'cyber' ? 'text-[#C5D5CC]' : 'text-[#48534E] dark:text-[#A1B2A9]'}`}>
                   {bio || 'Your bio will appear here...'}
                 </p>
 
@@ -935,6 +1000,23 @@ export default function PortfolioBuilder() {
                         </div>
                         <span className="text-[10px] text-[#616B66]">{exp.duration}</span>
                         <p className="text-[11px] text-[#48534E] dark:text-[#A1B2A9] pt-0.5">{exp.highlights}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Education */}
+              {education.length > 0 && (
+                <div className="space-y-2.5 pt-2 border-t border-[#E5E3DC]/70 dark:border-[#2D3934]">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#616B66]">Education</h3>
+                  <div className="space-y-2">
+                    {education.map((edu, idx) => (
+                      <div key={idx} className="text-xs">
+                        <div className="font-bold text-[#002720] dark:text-white">{edu.degree}</div>
+                        <div className="text-[11px] text-[#616B66]">
+                          {edu.institution} {edu.year ? `• ${edu.year}` : ''}
+                        </div>
                       </div>
                     ))}
                   </div>

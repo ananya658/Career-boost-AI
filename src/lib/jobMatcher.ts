@@ -33,25 +33,25 @@ export function explainMatchFit(
   const recommendations: string[] = [];
 
   if (score >= 80) {
-    matchExplanation = `Exceptional alignment (${score}%). You possess almost all core competencies required for ${jobTitle}, notably ${matchedSkills.slice(0, 3).join(', ')}. Your application will comfortably rank in top ATS percentiles.`;
+    matchExplanation = `Great match (${score}%). You already have most of the skills required for ${jobTitle}, including ${matchedSkills.slice(0, 3).join(', ')}.`;
     if (missingSkills.length > 0) {
       recommendations.push(
-        `Highlight familiarity or fast-learning capability with ${missingSkills.slice(0, 2).join(' and ')} in your cover letter.`
+        `Mention any familiarity or willingness to learn ${missingSkills.slice(0, 2).join(' and ')} when you apply.`
       );
     }
-    recommendations.push('Quantify technical accomplishments in previous projects to stand out in screening calls.');
+    recommendations.push('Add measurable numbers to your past work (such as speedups or user growth) to stand out.');
   } else if (score >= 55) {
-    matchExplanation = `Moderate-to-Strong alignment (${score}%). You meet several critical requirements (${matchedSkills.slice(0, 3).join(', ')}), but have key gaps in ${missingSkills.slice(0, 2).join(', ')}.`;
+    matchExplanation = `Good match (${score}%). You meet key requirements (${matchedSkills.slice(0, 3).join(', ')}), and learning ${missingSkills.slice(0, 2).join(', ')} will make your profile even stronger.`;
     recommendations.push(
-      `Bridge your gap in ${missingSkills[0] || 'missing technologies'} with a small proof-of-concept project on GitHub.`
+      `Build a small sample project using ${missingSkills[0] || 'the missing tools'} and add it to your portfolio.`
     );
-    recommendations.push('Tailor your resume summary to directly address the job’s day-to-day deliverables.');
+    recommendations.push('Update your resume summary to highlight skills listed in the job description.');
   } else {
-    matchExplanation = `Foundational alignment (${score}%). While you bring ${matchedSkills.length ? matchedSkills.join(', ') : 'transferable skills'}, this position heavily relies on ${missingSkills.slice(0, 3).join(', ')}.`;
+    matchExplanation = `Learning opportunity (${score}%). You bring ${matchedSkills.length ? matchedSkills.join(', ') : 'helpful background'}, and this role mainly asks for ${missingSkills.slice(0, 3).join(', ')}.`;
     recommendations.push(
-      `Prioritize mastering ${missingSkills.slice(0, 2).join(' and ')} before applying for senior variants of this role.`
+      `Focus on learning ${missingSkills.slice(0, 2).join(' and ')} using the Career Roadmap first.`
     );
-    recommendations.push('Look for associate or junior postings in this domain as stepping stones.');
+    recommendations.push('Also look at junior or entry-level versions of this role to build experience.');
   }
 
   return { matchExplanation, recommendations };

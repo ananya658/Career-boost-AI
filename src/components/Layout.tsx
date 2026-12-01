@@ -14,9 +14,7 @@ import {
   Settings,
   ExternalLink,
   Sun,
-  Moon,
-  Sparkles,
-  ChevronRight
+  Moon
 } from 'lucide-react';
 import { getUserStats } from '../lib/database';
 

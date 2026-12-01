@@ -12,6 +12,15 @@ import {
   Calendar,
   GraduationCap
 } from 'lucide-react';
+import supabase, { isSupabaseConfigured } from '../lib/supabase';
+
+function sanitizeUrl(url?: string): string | undefined {
+  if (!url) return undefined;
+  const trimmed = url.trim();
+  if (/^(https?:\/\/|mailto:)/i.test(trimmed)) return trimmed;
+  if (/^[a-z0-9.-]+\.[a-z]{2,}/i.test(trimmed)) return `https://${trimmed}`;
+  return undefined;
+}
 
 interface Project {
   title: string;
@@ -80,12 +89,43 @@ export default function PortfolioView() {
             socialLinks: raw.socialLinks || raw.social_links || {},
           };
           setData(normalized);
-          document.title = `${normalized.name} — Developer Portfolio`;
+          document.title = `${normalized.name} — Portfolio`;
           setLoading(false);
           return;
         }
       } catch (error) {
         console.warn('Remote portfolio lookup failed:', error);
+      }
+
+      if (isSupabaseConfigured) {
+        try {
+          const { data: sbData } = await supabase
+            .from('portfolios')
+            .select('slug, name, title, bio, skills, experience, education, projects, social_links, theme, published')
+            .eq('slug', slug.toLowerCase())
+            .eq('published', true)
+            .maybeSingle();
+
+          if (sbData) {
+            const normalized: PortfolioData = {
+              name: sbData.name || 'Developer',
+              headline: sbData.title || '',
+              bio: sbData.bio || '',
+              theme: sbData.theme || 'modern',
+              skills: Array.isArray(sbData.skills) ? sbData.skills : [],
+              projects: Array.isArray(sbData.projects) ? sbData.projects : [],
+              experience: Array.isArray(sbData.experience) ? sbData.experience : [],
+              education: Array.isArray(sbData.education) ? sbData.education : [],
+              socialLinks: (sbData.social_links as PortfolioData['socialLinks']) || {},
+            };
+            setData(normalized);
+            document.title = `${normalized.name} — Portfolio`;
+            setLoading(false);
+            return;
+          }
+        } catch (sbErr) {
+          console.warn('Supabase public portfolio lookup failed:', sbErr);
+        }
       }
 
       const local = localStorage.getItem(`public_portfolio_${slug}`);
@@ -167,10 +207,24 @@ export default function PortfolioView() {
     );
   }
 
+  const isCyber = data.theme === 'cyber';
+  const themePageClass =
+    data.theme === 'cyber'
+      ? 'bg-[#121917] text-[#E8F0EC] font-mono'
+      : data.theme === 'executive'
+      ? 'bg-[#F3F5F7] text-[#111827] font-body-md'
+      : data.theme === 'creative'
+      ? 'bg-[#F2F6F0] text-[#0F241E] font-body-md'
+      : 'bg-surface text-on-surface font-body-md';
+
+  const safeGithub = sanitizeUrl(data.socialLinks?.github);
+  const safeLinkedin = sanitizeUrl(data.socialLinks?.linkedin);
+  const safeWebsite = sanitizeUrl(data.socialLinks?.website);
+
   return (
-    <div className="min-h-screen bg-surface text-on-surface print-container selection:bg-secondary-container selection:text-primary font-body-md">
+    <div className={`min-h-screen print-container selection:bg-secondary-container selection:text-primary ${themePageClass}`}>
       {/* Top action bar (hidden on print) */}
-      <header className="sticky top-0 z-30 border-b border-outline-variant/30 bg-surface/90 backdrop-blur-md px-6 py-3 no-print">
+      <header className="sticky top-0 z-30 border-b border-outline-variant/30 bg-surface/90 backdrop-blur-md px-6 py-3 no-print text-on-surface">
         <div className="max-w-4xl mx-auto flex items-center justify-between text-xs font-mono">
           <Link
             to="/portfolio"
@@ -181,14 +235,14 @@ export default function PortfolioView() {
 
           <div className="flex items-center gap-3">
             <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-secondary-container text-primary text-[11px] font-semibold border border-primary/20">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary" /> Verified Public View
+              <span className="w-1.5 h-1.5 rounded-full bg-primary" /> Public View
             </span>
             <button
               onClick={() => window.print()}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant/40 bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-medium transition-colors cursor-pointer shadow-2xs"
               title="Print to PDF"
             >
-              <Printer className="w-3.5 h-3.5" /> Export PDF
+              <Printer className="w-3.5 h-3.5" /> Save as PDF
             </button>
           </div>
         </div>
@@ -199,18 +253,18 @@ export default function PortfolioView() {
         {/* Hero Section */}
         <header className="space-y-4 border-b border-outline-variant/30 pb-10">
           <div className="space-y-2">
-            <span className="font-label-sm text-[10px] uppercase tracking-wider text-secondary font-semibold">
-              Verified Candidate Portfolio
+            <span className={`font-label-sm text-[10px] uppercase tracking-wider font-semibold ${isCyber ? 'text-[#88D3BF]' : 'text-secondary'}`}>
+              Personal Portfolio
             </span>
-            <h1 className="font-headline-lg text-3xl sm:text-4xl font-serif text-primary">
+            <h1 className={`text-3xl sm:text-4xl font-bold ${isCyber ? 'font-mono text-[#A7DFCE]' : 'font-headline-lg font-serif text-primary'}`}>
               {data.name}
             </h1>
             {data.headline && (
-              <p className="text-base sm:text-lg font-sans text-primary-container font-medium">
+              <p className={`text-base sm:text-lg font-sans font-medium ${isCyber ? 'text-[#D7E3DC]' : 'text-primary-container'}`}>
                 {data.headline}
               </p>
             )}
-            <p className="font-body-md text-sm text-on-surface-variant leading-relaxed pt-2 max-w-2xl">
+            <p className={`text-sm leading-relaxed pt-2 max-w-2xl ${isCyber ? 'text-[#B5C4BC]' : 'font-body-md text-on-surface-variant'}`}>
               {data.bio}
             </p>
           </div>
@@ -220,42 +274,42 @@ export default function PortfolioView() {
             {data.socialLinks?.email && (
               <a
                 href={`mailto:${data.socialLinks.email}`}
-                className="inline-flex items-center gap-2 text-on-surface-variant hover:text-primary transition-colors"
+                className="inline-flex items-center gap-2 hover:underline transition-colors"
               >
-                <Mail className="w-3.5 h-3.5 text-primary" />
+                <Mail className="w-3.5 h-3.5" />
                 {data.socialLinks.email}
               </a>
             )}
-            {data.socialLinks?.github && (
+            {safeGithub && (
               <a
-                href={data.socialLinks.github}
+                href={safeGithub}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 text-on-surface-variant hover:text-primary transition-colors"
+                className="inline-flex items-center gap-2 hover:underline transition-colors"
               >
-                <Github className="w-3.5 h-3.5 text-primary" />
+                <Github className="w-3.5 h-3.5" />
                 GitHub
               </a>
             )}
-            {data.socialLinks?.linkedin && (
+            {safeLinkedin && (
               <a
-                href={data.socialLinks.linkedin}
+                href={safeLinkedin}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 text-on-surface-variant hover:text-primary transition-colors"
+                className="inline-flex items-center gap-2 hover:underline transition-colors"
               >
-                <Linkedin className="w-3.5 h-3.5 text-primary" />
+                <Linkedin className="w-3.5 h-3.5" />
                 LinkedIn
               </a>
             )}
-            {data.socialLinks?.website && (
+            {safeWebsite && (
               <a
-                href={data.socialLinks.website}
+                href={safeWebsite}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 text-on-surface-variant hover:text-primary transition-colors"
+                className="inline-flex items-center gap-2 hover:underline transition-colors"
               >
-                <Globe className="w-3.5 h-3.5 text-primary" />
+                <Globe className="w-3.5 h-3.5" />
                 Website
               </a>
             )}
@@ -266,7 +320,7 @@ export default function PortfolioView() {
         {data.skills && data.skills.length > 0 && (
           <section className="space-y-4">
             <h2 className="font-label-sm text-xs font-semibold uppercase tracking-wider text-secondary border-b border-outline-variant/30 pb-2">
-              Technical Stack & Competencies
+              Skills &amp; Tools
             </h2>
             <div className="flex flex-wrap gap-1.5 pt-1">
               {data.skills.map((skill) => (
@@ -289,7 +343,10 @@ export default function PortfolioView() {
             </h2>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              {data.projects.map((project, idx) => (
+              {data.projects.map((project, idx) => {
+                const projGithub = sanitizeUrl(project.github);
+                const projLink = sanitizeUrl(project.link);
+                return (
                 <div
                   key={idx}
                   className="bg-surface-container-lowest rounded-xl p-5 border border-outline-variant/30 space-y-3 flex flex-col justify-between shadow-xs"
@@ -298,9 +355,9 @@ export default function PortfolioView() {
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="font-headline-sm text-base font-serif text-primary">{project.title}</h3>
                       <div className="flex items-center gap-2 shrink-0">
-                        {project.github && (
+                        {projGithub && (
                           <a
-                            href={project.github}
+                            href={projGithub}
                             target="_blank"
                             rel="noreferrer"
                             className="text-on-surface-variant hover:text-primary transition-colors"
@@ -309,9 +366,9 @@ export default function PortfolioView() {
                             <Github className="w-4 h-4" />
                           </a>
                         )}
-                        {project.link && (
+                        {projLink && (
                           <a
-                            href={project.link}
+                            href={projLink}
                             target="_blank"
                             rel="noreferrer"
                             className="text-primary hover:underline transition-colors"
@@ -334,7 +391,8 @@ export default function PortfolioView() {
                     </div>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}
@@ -392,7 +450,7 @@ export default function PortfolioView() {
         {/* Footer */}
         <footer className="pt-8 border-t border-outline-variant/30 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-on-surface-variant">
           <span className="flex items-center gap-1.5 font-mono text-[11px]">
-            <Briefcase className="w-3.5 h-3.5 text-primary" /> Verified Developer Profile · CareerBoost AI
+            <Briefcase className="w-3.5 h-3.5 text-primary" /> Portfolio built with CareerBoost AI
           </span>
           <Link to="/" className="text-primary font-semibold hover:underline no-print">
             Build your own portfolio free →

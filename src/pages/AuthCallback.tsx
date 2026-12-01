@@ -96,9 +96,9 @@ export default function AuthCallback() {
             <div className="w-10 h-10 rounded-xl bg-primary-container flex items-center justify-center text-on-primary mb-1 shadow-xs">
               <Loader2 className="w-5 h-5 animate-spin" />
             </div>
-            <h2 className="font-headline-sm text-base font-serif text-primary">Completing Authentication</h2>
+            <h2 className="font-headline-sm text-base font-serif text-primary">Completing Sign-In</h2>
             <p className="font-body-sm text-xs text-on-surface-variant leading-relaxed">
-              Verifying your OAuth security tokens with Supabase and establishing your executive workspace session...
+              Verifying your Google sign-in and opening your CareerBoost AI account...
             </p>
           </>
         )}

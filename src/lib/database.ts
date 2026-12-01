@@ -128,8 +128,12 @@ export interface UserActivityRecord {
 }
 
 // -----------------------------------------------------------------------------
-// Safe local storage fallbacks for offline or unconfigured environments
+// Safe local storage helpers (used ONLY for unconfigured/demo environments)
 // -----------------------------------------------------------------------------
+function isDemoAccount(userId?: string): boolean {
+  return !isSupabaseConfigured || !userId || userId === 'demo-user-1';
+}
+
 function getLocalItem<T>(key: string, defaultValue: T): T {
   try {
     const raw = localStorage.getItem(key);
@@ -155,7 +159,7 @@ export function subscribeToUserChanges<T extends Record<string, unknown>>(
   userId: string,
   callback: (payload: RealtimePostgresChangesPayload<T>) => void
 ): () => void {
-  if (!isSupabaseConfigured || !userId) {
+  if (isDemoAccount(userId)) {
     return () => {};
   }
 
@@ -183,7 +187,7 @@ export function subscribeToUserChanges<T extends Record<string, unknown>>(
 // User Profile Helpers
 // -----------------------------------------------------------------------------
 export const getUserProfile = async (userId: string): Promise<UserProfile | null> => {
-  if (!isSupabaseConfigured) {
+  if (isDemoAccount(userId)) {
     return getLocalItem<UserProfile | null>(`profile_${userId}`, {
       user_id: userId,
       full_name: '',
@@ -196,23 +200,16 @@ export const getUserProfile = async (userId: string): Promise<UserProfile | null
     });
   }
 
-  try {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('user_id', userId)
-      .maybeSingle();
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle();
 
-    if (error) throw error;
-    if (data) {
-      setLocalItem(`profile_${userId}`, data);
-      return data;
-    }
-
-    return getLocalItem<UserProfile | null>(`profile_${userId}`, null);
-  } catch {
-    return getLocalItem<UserProfile | null>(`profile_${userId}`, null);
+  if (error) {
+    throw new Error(`Could not load profile: ${error.message}`);
   }
+  return data;
 };
 
 export const upsertUserProfile = async (profile: {
@@ -225,66 +222,66 @@ export const upsertUserProfile = async (profile: {
   skills?: string[];
   resume_text?: string;
 }): Promise<UserProfile> => {
-  const existing = getLocalItem<UserProfile>(`profile_${profile.user_id}`, {
-    user_id: profile.user_id,
-    skills: [],
-    resume_text: '',
-  });
-  const updated: UserProfile = { ...existing, ...profile, updated_at: new Date().toISOString() };
-  setLocalItem(`profile_${profile.user_id}`, updated);
-
-  if (!isSupabaseConfigured) return updated;
-
-  try {
-    const { data, error } = await supabase
-      .from('profiles')
-      .upsert(
-        {
-          user_id: profile.user_id,
-          full_name: profile.full_name ?? existing.full_name,
-          headline: profile.headline ?? existing.headline,
-          bio: profile.bio ?? existing.bio,
-          target_role: profile.target_role ?? existing.target_role,
-          experience_level: profile.experience_level ?? existing.experience_level,
-          skills: profile.skills ?? existing.skills,
-          resume_text: profile.resume_text ?? existing.resume_text,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'user_id' }
-      )
-      .select('*')
-      .single();
-
-    if (error) {
-      console.warn('Supabase upsert profile warning:', error.message);
-      return updated;
-    }
-    return data;
-  } catch {
+  if (isDemoAccount(profile.user_id)) {
+    const existing = getLocalItem<UserProfile>(`profile_${profile.user_id}`, {
+      user_id: profile.user_id,
+      skills: [],
+      resume_text: '',
+    });
+    const updated: UserProfile = { ...existing, ...profile, updated_at: new Date().toISOString() };
+    setLocalItem(`profile_${profile.user_id}`, updated);
     return updated;
   }
+
+  const { data: existingDb } = await supabase
+    .from('profiles')
+    .select('*')
+    .eq('user_id', profile.user_id)
+    .maybeSingle();
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .upsert(
+      {
+        user_id: profile.user_id,
+        full_name: profile.full_name ?? existingDb?.full_name ?? '',
+        headline: profile.headline ?? existingDb?.headline ?? '',
+        bio: profile.bio ?? existingDb?.bio ?? '',
+        target_role: profile.target_role ?? existingDb?.target_role ?? 'Full Stack Developer',
+        experience_level: profile.experience_level ?? existingDb?.experience_level ?? 'Mid-Level',
+        skills: profile.skills ?? existingDb?.skills ?? [],
+        resume_text: profile.resume_text ?? existingDb?.resume_text ?? '',
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id' }
+    )
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(`Could not save profile: ${error.message}`);
+  }
+  return data;
 };
 
 // -----------------------------------------------------------------------------
 // User Progress & Stats Helpers
 // -----------------------------------------------------------------------------
 export const getUserProgress = async (userId: string): Promise<Progress | null> => {
-  const localVal = getLocalItem<Progress | null>(`progress_${userId}`, null);
-  if (!isSupabaseConfigured) return localVal;
-
-  try {
-    const { data, error } = await supabase
-      .from('progress')
-      .select('*')
-      .eq('user_id', userId)
-      .maybeSingle();
-
-    if (error) throw error;
-    if (data) setLocalItem(`progress_${userId}`, data);
-    return data || localVal;
-  } catch {
-    return localVal;
+  if (isDemoAccount(userId)) {
+    return getLocalItem<Progress | null>(`progress_${userId}`, null);
   }
+
+  const { data, error } = await supabase
+    .from('progress')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Could not load learning progress: ${error.message}`);
+  }
+  return data;
 };
 
 export const upsertUserProgress = async (progress: {
@@ -296,83 +293,106 @@ export const upsertUserProgress = async (progress: {
     completed_skills: progress.completed_skills,
     updated_at: new Date().toISOString(),
   };
-  setLocalItem(`progress_${progress.user_id}`, updated);
 
-  if (!isSupabaseConfigured) return updated;
-
-  try {
-    const { data, error } = await supabase
-      .from('progress')
-      .upsert(progress, { onConflict: 'user_id' })
-      .select('*')
-      .single();
-
-    if (error) return updated;
-    return data;
-  } catch {
+  if (isDemoAccount(progress.user_id)) {
+    setLocalItem(`progress_${progress.user_id}`, updated);
     return updated;
   }
+
+  const { data, error } = await supabase
+    .from('progress')
+    .upsert(
+      {
+        user_id: progress.user_id,
+        completed_skills: progress.completed_skills,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id' }
+    )
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(`Could not save learning progress: ${error.message}`);
+  }
+  return data;
 };
 
 export const getUserStats = async (userId: string): Promise<UserStats> => {
-  const defaultStats: UserStats = { user_id: userId, xp: 120, level: 2, resumes_analyzed: 0, interviews_completed: 0 };
-  const localVal = getLocalItem<UserStats>(`stats_${userId}`, defaultStats);
-
-  if (!isSupabaseConfigured) return localVal;
-
-  try {
-    const { data, error } = await supabase
-      .from('user_stats')
-      .select('*')
-      .eq('user_id', userId)
-      .maybeSingle();
-
-    if (error || !data) return localVal;
-    setLocalItem(`stats_${userId}`, data);
-    return data;
-  } catch {
-    return localVal;
+  const defaultStats: UserStats = { user_id: userId, xp: 0, level: 1, resumes_analyzed: 0, interviews_completed: 0 };
+  if (isDemoAccount(userId)) {
+    return getLocalItem<UserStats>(`stats_${userId}`, defaultStats);
   }
+
+  const { data, error } = await supabase
+    .from('user_stats')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) {
+    console.warn('Could not load user stats:', error.message);
+    return defaultStats;
+  }
+  return data || defaultStats;
 };
 
 export const awardXp = async (userId: string, amount: number): Promise<UserStats> => {
   const current = await getUserStats(userId);
   const newXp = (current.xp || 0) + amount;
   const newLevel = Math.floor(newXp / 100) + 1;
-  const updated: UserStats = { ...current, xp: newXp, level: newLevel, updated_at: new Date().toISOString() };
-  setLocalItem(`stats_${userId}`, updated);
+  const updated: UserStats = {
+    user_id: userId,
+    xp: newXp,
+    level: newLevel,
+    resumes_analyzed: current.resumes_analyzed ?? 0,
+    interviews_completed: current.interviews_completed ?? 0,
+    updated_at: new Date().toISOString(),
+  };
 
-  if (isSupabaseConfigured) {
-    try {
-      await supabase.from('user_stats').upsert(updated, { onConflict: 'user_id' });
-    } catch {
-      // Ignore network failure
-    }
+  if (isDemoAccount(userId)) {
+    setLocalItem(`stats_${userId}`, updated);
+    return updated;
   }
 
-  return updated;
+  const { data, error } = await supabase
+    .from('user_stats')
+    .upsert(
+      {
+        user_id: userId,
+        xp: newXp,
+        level: newLevel,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id' }
+    )
+    .select('*')
+    .single();
+
+  if (error) {
+    console.warn('Could not update XP:', error.message);
+    return current;
+  }
+  return data as UserStats;
 };
 
 // -----------------------------------------------------------------------------
 // Saved Jobs & Custom Matches
 // -----------------------------------------------------------------------------
 export const getSavedJobs = async (userId: string): Promise<string[]> => {
-  const localSaved = getLocalItem<string[]>(`saved_jobs_${userId}`, []);
-  if (!isSupabaseConfigured) return localSaved;
-
-  try {
-    const { data, error } = await supabase
-      .from('saved_jobs')
-      .select('job_id')
-      .eq('user_id', userId);
-
-    if (error || !data) return localSaved;
-    const ids = data.map((item) => item.job_id);
-    setLocalItem(`saved_jobs_${userId}`, ids);
-    return ids;
-  } catch {
-    return localSaved;
+  if (isDemoAccount(userId)) {
+    return getLocalItem<string[]>(`saved_jobs_${userId}`, []);
   }
+
+  const { data, error } = await supabase
+    .from('saved_jobs')
+    .select('job_id')
+    .eq('user_id', userId);
+
+  if (error) {
+    throw new Error(`Could not load saved jobs: ${error.message}`);
+  }
+  return (data || []).map((item) => item.job_id);
 };
 
 export const toggleSaveJob = async (
@@ -380,45 +400,57 @@ export const toggleSaveJob = async (
   jobId: string,
   matchScore?: number
 ): Promise<{ saved: boolean }> => {
-  const localSaved = getLocalItem<string[]>(`saved_jobs_${userId}`, []);
-  const exists = localSaved.includes(jobId);
-  const next = exists ? localSaved.filter((id) => id !== jobId) : [...localSaved, jobId];
-  setLocalItem(`saved_jobs_${userId}`, next);
-
-  if (isSupabaseConfigured) {
-    try {
-      if (exists) {
-        await supabase.from('saved_jobs').delete().eq('user_id', userId).eq('job_id', jobId);
-      } else {
-        await supabase
-          .from('saved_jobs')
-          .insert({ user_id: userId, job_id: jobId, match_score: matchScore ?? 0 });
-      }
-    } catch {
-      // Handled via local storage
-    }
+  if (isDemoAccount(userId)) {
+    const localSaved = getLocalItem<string[]>(`saved_jobs_${userId}`, []);
+    const exists = localSaved.includes(jobId);
+    const next = exists ? localSaved.filter((id) => id !== jobId) : [...localSaved, jobId];
+    setLocalItem(`saved_jobs_${userId}`, next);
+    return { saved: !exists };
   }
 
-  return { saved: !exists };
+  const { data: existingRow, error: checkError } = await supabase
+    .from('saved_jobs')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('job_id', jobId)
+    .maybeSingle();
+
+  if (checkError) {
+    throw new Error(`Could not check saved job status: ${checkError.message}`);
+  }
+
+  if (existingRow) {
+    const { error: delError } = await supabase
+      .from('saved_jobs')
+      .delete()
+      .eq('user_id', userId)
+      .eq('job_id', jobId);
+    if (delError) throw new Error(`Could not remove saved job: ${delError.message}`);
+    return { saved: false };
+  }
+
+  const { error: insError } = await supabase
+    .from('saved_jobs')
+    .insert({ user_id: userId, job_id: jobId, match_score: matchScore ?? 0 });
+  if (insError) throw new Error(`Could not save job: ${insError.message}`);
+  return { saved: true };
 };
 
 export const getSavedJobMatches = async (userId: string): Promise<JobMatchRecord[]> => {
-  const localList = getLocalItem<JobMatchRecord[]>(`job_matches_${userId}`, []);
-  if (!isSupabaseConfigured) return localList;
-
-  try {
-    const { data, error } = await supabase
-      .from('job_matches')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
-
-    if (error || !data) return localList;
-    setLocalItem(`job_matches_${userId}`, data);
-    return data as JobMatchRecord[];
-  } catch {
-    return localList;
+  if (isDemoAccount(userId)) {
+    return getLocalItem<JobMatchRecord[]>(`job_matches_${userId}`, []);
   }
+
+  const { data, error } = await supabase
+    .from('job_matches')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    throw new Error(`Could not load past job matches: ${error.message}`);
+  }
+  return (data || []) as JobMatchRecord[];
 };
 
 export const saveJobMatch = async (
@@ -431,31 +463,35 @@ export const saveJobMatch = async (
     created_at: match.created_at || new Date().toISOString(),
   };
 
-  const localList = getLocalItem<JobMatchRecord[]>(`job_matches_${userId}`, []);
-  const updatedList = [fullRecord, ...localList.filter((m) => m.id !== fullRecord.id)].slice(0, 30);
-  setLocalItem(`job_matches_${userId}`, updatedList);
-
-  if (isSupabaseConfigured) {
-    try {
-      await supabase.from('job_matches').insert(fullRecord);
-    } catch {
-      // Local fallback preserved
-    }
+  if (isDemoAccount(userId)) {
+    const localList = getLocalItem<JobMatchRecord[]>(`job_matches_${userId}`, []);
+    const updatedList = [fullRecord, ...localList.filter((m) => m.id !== fullRecord.id)].slice(0, 30);
+    setLocalItem(`job_matches_${userId}`, updatedList);
+    return fullRecord;
   }
 
-  return fullRecord;
+  const { data, error } = await supabase
+    .from('job_matches')
+    .insert(fullRecord)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(`Could not save job match: ${error.message}`);
+  }
+  return data as JobMatchRecord;
 };
 
 export const deleteJobMatch = async (userId: string, id: string): Promise<void> => {
-  const localList = getLocalItem<JobMatchRecord[]>(`job_matches_${userId}`, []);
-  setLocalItem(`job_matches_${userId}`, localList.filter((m) => m.id !== id));
+  if (isDemoAccount(userId)) {
+    const localList = getLocalItem<JobMatchRecord[]>(`job_matches_${userId}`, []);
+    setLocalItem(`job_matches_${userId}`, localList.filter((m) => m.id !== id));
+    return;
+  }
 
-  if (isSupabaseConfigured) {
-    try {
-      await supabase.from('job_matches').delete().eq('id', id).eq('user_id', userId);
-    } catch {
-      // Local fallback preserved
-    }
+  const { error } = await supabase.from('job_matches').delete().eq('id', id).eq('user_id', userId);
+  if (error) {
+    throw new Error(`Could not delete job match: ${error.message}`);
   }
 };
 
@@ -463,22 +499,20 @@ export const deleteJobMatch = async (userId: string, id: string): Promise<void> 
 // Interview History
 // -----------------------------------------------------------------------------
 export const getSavedInterviews = async (userId: string): Promise<InterviewRecord[]> => {
-  const localInterviews = getLocalItem<InterviewRecord[]>(`interviews_${userId}`, []);
-  if (!isSupabaseConfigured) return localInterviews;
-
-  try {
-    const { data, error } = await supabase
-      .from('interviews')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
-
-    if (error || !data || data.length === 0) return localInterviews;
-    setLocalItem(`interviews_${userId}`, data);
-    return data as InterviewRecord[];
-  } catch {
-    return localInterviews;
+  if (isDemoAccount(userId)) {
+    return getLocalItem<InterviewRecord[]>(`interviews_${userId}`, []);
   }
+
+  const { data, error } = await supabase
+    .from('interviews')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    throw new Error(`Could not load past interviews: ${error.message}`);
+  }
+  return (data || []) as InterviewRecord[];
 };
 
 export const saveInterviewRecord = async (
@@ -491,43 +525,46 @@ export const saveInterviewRecord = async (
     created_at: record.created_at || new Date().toISOString(),
   };
 
-  const localList = getLocalItem<InterviewRecord[]>(`interviews_${userId}`, []);
-  const updatedList = [fullRecord, ...localList.filter((r) => r.id !== fullRecord.id)].slice(0, 30);
-  setLocalItem(`interviews_${userId}`, updatedList);
-
-  await awardXp(userId, 80);
-
-  if (isSupabaseConfigured) {
-    try {
-      await supabase.from('interviews').insert(fullRecord);
-    } catch {
-      // Safe fallback
-    }
+  if (isDemoAccount(userId)) {
+    const localList = getLocalItem<InterviewRecord[]>(`interviews_${userId}`, []);
+    const updatedList = [fullRecord, ...localList.filter((r) => r.id !== fullRecord.id)].slice(0, 30);
+    setLocalItem(`interviews_${userId}`, updatedList);
+    await awardXp(userId, 80);
+    return fullRecord;
   }
 
-  return fullRecord;
+  const { data, error } = await supabase
+    .from('interviews')
+    .insert(fullRecord)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(`Could not save interview session: ${error.message}`);
+  }
+
+  await awardXp(userId, 80);
+  return data as InterviewRecord;
 };
 
 // -----------------------------------------------------------------------------
 // Resume Analyses History
 // -----------------------------------------------------------------------------
 export const getSavedResumes = async (userId: string): Promise<ResumeRecord[]> => {
-  const localResumes = getLocalItem<ResumeRecord[]>(`resumes_${userId}`, []);
-  if (!isSupabaseConfigured) return localResumes;
-
-  try {
-    const { data, error } = await supabase
-      .from('resumes')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
-
-    if (error || !data || data.length === 0) return localResumes;
-    setLocalItem(`resumes_${userId}`, data);
-    return data as ResumeRecord[];
-  } catch {
-    return localResumes;
+  if (isDemoAccount(userId)) {
+    return getLocalItem<ResumeRecord[]>(`resumes_${userId}`, []);
   }
+
+  const { data, error } = await supabase
+    .from('resumes')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    throw new Error(`Could not load saved resume checks: ${error.message}`);
+  }
+  return (data || []) as ResumeRecord[];
 };
 
 export const saveResumeRecord = async (
@@ -540,36 +577,41 @@ export const saveResumeRecord = async (
     created_at: record.created_at || new Date().toISOString(),
   };
 
-  const localList = getLocalItem<ResumeRecord[]>(`resumes_${userId}`, []);
-  const updatedList = [fullRecord, ...localList.filter((r) => r.id !== fullRecord.id)].slice(0, 20);
-  setLocalItem(`resumes_${userId}`, updatedList);
-
-  await awardXp(userId, 50);
-
-  if (isSupabaseConfigured) {
-    try {
-      await supabase.from('resumes').insert(fullRecord);
-    } catch {
-      // Safe fallback
-    }
+  if (isDemoAccount(userId)) {
+    const localList = getLocalItem<ResumeRecord[]>(`resumes_${userId}`, []);
+    const updatedList = [fullRecord, ...localList.filter((r) => r.id !== fullRecord.id)].slice(0, 20);
+    setLocalItem(`resumes_${userId}`, updatedList);
+    await awardXp(userId, 50);
+    return fullRecord;
   }
 
-  return fullRecord;
+  const { data, error } = await supabase
+    .from('resumes')
+    .insert(fullRecord)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(`Could not save resume report: ${error.message}`);
+  }
+
+  await awardXp(userId, 50);
+  return data as ResumeRecord;
 };
 
 export const deleteResumeRecord = async (userId: string, id: string): Promise<void> => {
-  const localList = getLocalItem<ResumeRecord[]>(`resumes_${userId}`, []);
-  setLocalItem(
-    `resumes_${userId}`,
-    localList.filter((r) => r.id !== id)
-  );
+  if (isDemoAccount(userId)) {
+    const localList = getLocalItem<ResumeRecord[]>(`resumes_${userId}`, []);
+    setLocalItem(
+      `resumes_${userId}`,
+      localList.filter((r) => r.id !== id)
+    );
+    return;
+  }
 
-  if (isSupabaseConfigured) {
-    try {
-      await supabase.from('resumes').delete().eq('id', id).eq('user_id', userId);
-    } catch {
-      // Safe fallback
-    }
+  const { error } = await supabase.from('resumes').delete().eq('id', id).eq('user_id', userId);
+  if (error) {
+    throw new Error(`Could not delete resume report: ${error.message}`);
   }
 };
 
@@ -577,22 +619,20 @@ export const deleteResumeRecord = async (userId: string, id: string): Promise<vo
 // Career Roadmaps CRUD
 // -----------------------------------------------------------------------------
 export const getSavedRoadmaps = async (userId: string): Promise<RoadmapRecord[]> => {
-  const localRoadmaps = getLocalItem<RoadmapRecord[]>(`roadmaps_${userId}`, []);
-  if (!isSupabaseConfigured) return localRoadmaps;
-
-  try {
-    const { data, error } = await supabase
-      .from('roadmaps')
-      .select('*')
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
-
-    if (error || !data) return localRoadmaps;
-    setLocalItem(`roadmaps_${userId}`, data);
-    return data as RoadmapRecord[];
-  } catch {
-    return localRoadmaps;
+  if (isDemoAccount(userId)) {
+    return getLocalItem<RoadmapRecord[]>(`roadmaps_${userId}`, []);
   }
+
+  const { data, error } = await supabase
+    .from('roadmaps')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    throw new Error(`Could not load saved roadmaps: ${error.message}`);
+  }
+  return (data || []) as RoadmapRecord[];
 };
 
 export const saveRoadmapRecord = async (
@@ -606,22 +646,21 @@ export const saveRoadmapRecord = async (
     updated_at: new Date().toISOString(),
   };
 
-  const localList = getLocalItem<RoadmapRecord[]>(`roadmaps_${userId}`, []);
-  const updatedList = [fullRecord, ...localList.filter((r) => r.id !== fullRecord.id)].slice(0, 10);
-  setLocalItem(`roadmaps_${userId}`, updatedList);
-
-  await awardXp(userId, 30);
-
-  if (isSupabaseConfigured) {
-    try {
-      const { data } = await supabase.from('roadmaps').insert(fullRecord).select().single();
-      if (data) return data as RoadmapRecord;
-    } catch {
-      // Safe fallback
-    }
+  if (isDemoAccount(userId)) {
+    const localList = getLocalItem<RoadmapRecord[]>(`roadmaps_${userId}`, []);
+    const updatedList = [fullRecord, ...localList.filter((r) => r.id !== fullRecord.id)].slice(0, 10);
+    setLocalItem(`roadmaps_${userId}`, updatedList);
+    await awardXp(userId, 30);
+    return fullRecord;
   }
 
-  return fullRecord;
+  const { data, error } = await supabase.from('roadmaps').insert(fullRecord).select().single();
+  if (error) {
+    throw new Error(`Could not save roadmap: ${error.message}`);
+  }
+
+  await awardXp(userId, 30);
+  return data as RoadmapRecord;
 };
 
 export const updateRoadmapRecord = async (
@@ -629,44 +668,44 @@ export const updateRoadmapRecord = async (
   id: string,
   updates: Partial<RoadmapRecord>
 ): Promise<RoadmapRecord | null> => {
-  const localList = getLocalItem<RoadmapRecord[]>(`roadmaps_${userId}`, []);
-  const target = localList.find((r) => r.id === id);
-  if (target) {
-    const updated = { ...target, ...updates, updated_at: new Date().toISOString() };
-    setLocalItem(
-      `roadmaps_${userId}`,
-      localList.map((r) => (r.id === id ? updated : r))
-    );
+  if (isDemoAccount(userId)) {
+    const localList = getLocalItem<RoadmapRecord[]>(`roadmaps_${userId}`, []);
+    let result: RoadmapRecord | null = null;
+    const nextList = localList.map((r) => {
+      if (r.id === id) {
+        result = { ...r, ...updates, updated_at: new Date().toISOString() };
+        return result;
+      }
+      return r;
+    });
+    setLocalItem(`roadmaps_${userId}`, nextList);
+    return result;
   }
 
-  if (isSupabaseConfigured) {
-    try {
-      const { data } = await supabase
-        .from('roadmaps')
-        .update({ ...updates, updated_at: new Date().toISOString() })
-        .eq('id', id)
-        .eq('user_id', userId)
-        .select()
-        .single();
-      return (data as RoadmapRecord) || null;
-    } catch {
-      // Fallback
-    }
-  }
+  const { data, error } = await supabase
+    .from('roadmaps')
+    .update({ ...updates, updated_at: new Date().toISOString() })
+    .eq('id', id)
+    .eq('user_id', userId)
+    .select()
+    .single();
 
-  return null;
+  if (error) {
+    throw new Error(`Could not update roadmap progress: ${error.message}`);
+  }
+  return (data as RoadmapRecord) || null;
 };
 
 export const deleteRoadmapRecord = async (userId: string, id: string): Promise<void> => {
-  const localList = getLocalItem<RoadmapRecord[]>(`roadmaps_${userId}`, []);
-  setLocalItem(`roadmaps_${userId}`, localList.filter((r) => r.id !== id));
+  if (isDemoAccount(userId)) {
+    const localList = getLocalItem<RoadmapRecord[]>(`roadmaps_${userId}`, []);
+    setLocalItem(`roadmaps_${userId}`, localList.filter((r) => r.id !== id));
+    return;
+  }
 
-  if (isSupabaseConfigured) {
-    try {
-      await supabase.from('roadmaps').delete().eq('id', id).eq('user_id', userId);
-    } catch {
-      // Safe fallback
-    }
+  const { error } = await supabase.from('roadmaps').delete().eq('id', id).eq('user_id', userId);
+  if (error) {
+    throw new Error(`Could not delete roadmap: ${error.message}`);
   }
 };
 
@@ -674,22 +713,20 @@ export const deleteRoadmapRecord = async (userId: string, id: string): Promise<v
 // Portfolios CRUD
 // -----------------------------------------------------------------------------
 export const getUserPortfolio = async (userId: string): Promise<PortfolioRecord | null> => {
-  const local = getLocalItem<PortfolioRecord | null>(`portfolio_${userId}`, null);
-  if (!isSupabaseConfigured) return local;
-
-  try {
-    const { data, error } = await supabase
-      .from('portfolios')
-      .select('*')
-      .eq('user_id', userId)
-      .maybeSingle();
-
-    if (error || !data) return local;
-    setLocalItem(`portfolio_${userId}`, data);
-    return data as PortfolioRecord;
-  } catch {
-    return local;
+  if (isDemoAccount(userId)) {
+    return getLocalItem<PortfolioRecord | null>(`portfolio_${userId}`, null);
   }
+
+  const { data, error } = await supabase
+    .from('portfolios')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Could not load portfolio: ${error.message}`);
+  }
+  return (data as PortfolioRecord) || null;
 };
 
 export const saveUserPortfolio = async (
@@ -702,32 +739,25 @@ export const saveUserPortfolio = async (
     updated_at: new Date().toISOString(),
   };
 
-  setLocalItem(`portfolio_${userId}`, fullRecord);
-  setLocalItem(`public_portfolio_${portfolio.slug}`, fullRecord);
-
-  await awardXp(userId, 40);
-
-  if (isSupabaseConfigured) {
-    try {
-      const { data, error } = await supabase
-        .from('portfolios')
-        .upsert(
-          {
-            ...fullRecord,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'user_id' }
-        )
-        .select()
-        .single();
-
-      if (!error && data) return data as PortfolioRecord;
-    } catch {
-      // Preserve local state
-    }
+  if (isDemoAccount(userId)) {
+    setLocalItem(`portfolio_${userId}`, fullRecord);
+    setLocalItem(`public_portfolio_${portfolio.slug}`, fullRecord);
+    await awardXp(userId, 40);
+    return fullRecord;
   }
 
-  return fullRecord;
+  const { data, error } = await supabase
+    .from('portfolios')
+    .upsert(fullRecord, { onConflict: 'user_id' })
+    .select()
+    .single();
+
+  if (error) {
+    throw new Error(`Could not save portfolio: ${error.message}`);
+  }
+
+  await awardXp(userId, 40);
+  return data as PortfolioRecord;
 };
 
 // -----------------------------------------------------------------------------
@@ -748,15 +778,15 @@ export const logUserActivity = async (
     created_at: new Date().toISOString(),
   };
 
-  const localActivities = getLocalItem<UserActivityRecord[]>(`activities_${userId}`, []);
-  setLocalItem(`activities_${userId}`, [activity, ...localActivities].slice(0, 30));
+  if (isDemoAccount(userId)) {
+    const localActivities = getLocalItem<UserActivityRecord[]>(`activities_${userId}`, []);
+    setLocalItem(`activities_${userId}`, [activity, ...localActivities].slice(0, 30));
+    return;
+  }
 
-  if (isSupabaseConfigured) {
-    try {
-      await supabase.from('user_activities').insert(activity);
-    } catch {
-      // Safe fallback
-    }
+  const { error } = await supabase.from('user_activities').insert(activity);
+  if (error) {
+    console.warn('Could not log activity:', error.message);
   }
 };
 

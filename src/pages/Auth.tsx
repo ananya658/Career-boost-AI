@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Navigate, useSearchParams, Link, useNavigate } from 'react-router-dom';
 import {
   Loader2,
@@ -36,9 +36,6 @@ export default function Auth() {
   });
   const [password, setPassword] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
-  const [verificationToken, setVerificationToken] = useState(() => {
-    return (typeof window !== 'undefined' && sessionStorage.getItem('careerboost-signup-token')) || '';
-  });
 
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);

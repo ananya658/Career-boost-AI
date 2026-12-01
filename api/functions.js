@@ -1,11 +1,57 @@
 import fs from 'node:fs';
 import formidable from 'formidable';
-import supabase from '../server/api/_supabase.js';
+import supabase, { isServerSupabaseConfigured } from '../server/api/_supabase.js';
 import { applyCors, readJsonBody } from '../server/api/_http.js';
 import { createOtpCode, createSignedToken, hashOtp, verifySignedToken } from '../server/api/_tokens.js';
 import { sendMail, getAppUrl, isSmtpConfigured } from '../server/api/_mailer.js';
 import { buildSignupVerificationEmail, buildPasswordResetEmail } from '../server/api/_templates.js';
 import { getAiConfig, callAiCompletion, parseModelJson } from '../server/api/_ai.js';
+
+const IS_PRODUCTION = Boolean(process.env.VERCEL || process.env.NODE_ENV === 'production');
+const rateLimitStore = new Map();
+
+function getClientIp(req) {
+    const forwarded = req.headers['x-forwarded-for'];
+    if (typeof forwarded === 'string' && forwarded.length > 0) {
+        return forwarded.split(',')[0].trim();
+    }
+    return req.socket?.remoteAddress || 'unknown';
+}
+
+function checkRateLimit(req, res, routeName) {
+    const now = Date.now();
+    const ip = getClientIp(req);
+
+    const isAuthRoute = ['signup-request', 'signup-verify', 'password-reset-request', 'password-reset-complete', 'send-mail'].includes(routeName);
+    const isAiOrUpload = ['ai-evaluate-interview', 'ai-analyze-resume', 'analyze-resume', 'parse-resume', 'parse-resume-file'].includes(routeName);
+
+    const windowMs = isAuthRoute ? 15 * 60 * 1000 : 60 * 1000;
+    const maxRequests = isAuthRoute ? 15 : isAiOrUpload ? 25 : 100;
+    const bucketKey = `${ip}:${isAuthRoute ? 'auth' : isAiOrUpload ? 'ai' : 'api'}`;
+
+    const entry = rateLimitStore.get(bucketKey);
+    if (!entry || now > entry.resetAt) {
+        rateLimitStore.set(bucketKey, { count: 1, resetAt: now + windowMs });
+        if (rateLimitStore.size > 5000) {
+            for (const [k, v] of rateLimitStore.entries()) {
+                if (now > v.resetAt) rateLimitStore.delete(k);
+            }
+        }
+        return true;
+    }
+
+    if (entry.count >= maxRequests) {
+        const retryAfterSec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+        res.setHeader('Retry-After', String(retryAfterSec));
+        res.status(429).json({
+            error: `Too many requests. Please wait ${retryAfterSec} seconds and try again.`,
+        });
+        return false;
+    }
+
+    entry.count += 1;
+    return true;
+}
 
 function setCorsHeaders(res) {
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -56,93 +102,107 @@ async function parseRequestBody(req) {
     }
 }
 
-async function getAuthenticatedUser(req) {
-    const token = req.headers.authorization?.replace('Bearer ', '');
+async function getAuthenticatedUser(req, allowDemo = false) {
+    const authHeader = String(req.headers.authorization || '');
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
     if (!token) {
         throw new Error('Unauthorized');
     }
 
-    if (process.env.SUPABASE_SERVICE_ROLE_KEY && (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL)) {
-        try {
-            const { data: { user }, error } = await supabase.auth.getUser(token);
-            if (!error && user) return user;
-        } catch {
-            // Proceed to token payload fallback
+    if (isServerSupabaseConfigured) {
+        const { data: { user }, error } = await supabase.auth.getUser(token);
+        if (!error && user) {
+            return user;
         }
-    }
-
-    try {
-        const parts = token.split('.');
-        if (parts.length === 3) {
-            const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString('utf8'));
-            if (payload.sub || payload.id || payload.email) {
-                return {
-                    id: payload.sub || payload.id || 'demo-user-1',
-                    email: payload.email || 'developer@careerboost.ai'
-                };
-            }
+        if (allowDemo && !IS_PRODUCTION && token === 'demo-session-token-valid') {
+            return { id: 'demo-user-1', email: 'demo@careerboost.ai', isDemo: true };
         }
-    } catch {
-        // Continue
+        throw new Error('Unauthorized');
     }
 
-    if (token.startsWith('demo-') || token === 'guest-session' || token === 'demo-session-token-valid') {
-        return { id: 'demo-user-1', email: 'developer@careerboost.ai' };
+    if (allowDemo && !IS_PRODUCTION && token === 'demo-session-token-valid') {
+        return { id: 'demo-user-1', email: 'demo@careerboost.ai', isDemo: true };
     }
 
-    throw new Error('Invalid token');
+    throw new Error('Unauthorized');
 }
 
 async function parseResumeHandler(req, res) {
-    const form = formidable({});
+    if (req.method !== 'POST') {
+        return res.status(405).json({ error: 'Method not allowed' });
+    }
 
-    const data = await new Promise((resolve, reject) => {
-        form.parse(req, (err, fields, files) => {
-            if (err) return reject(err);
-            resolve({ fields, files });
+    const user = await getAuthenticatedUser(req, true);
+    const form = formidable({ maxFileSize: 5 * 1024 * 1024, multiples: false });
+
+    let data;
+    try {
+        data = await new Promise((resolve, reject) => {
+            form.parse(req, (err, fields, files) => {
+                if (err) return reject(err);
+                resolve({ fields, files });
+            });
         });
-    });
+    } catch (parseErr) {
+        const status = parseErr?.httpCode || 400;
+        return res.status(status).json({
+            error: parseErr?.message || 'Invalid file upload. Maximum allowed size is 5 MB.',
+        });
+    }
 
-    const rawFile = data.files.file || data.files.resume || (Object.values(data.files)[0]);
+    const rawFile = data.files.file || data.files.resume || Object.values(data.files)[0];
     const file = Array.isArray(rawFile) ? rawFile[0] : rawFile;
 
     if (!file || !file.filepath) {
         return res.status(400).json({ error: 'No file uploaded' });
     }
 
-    const user = await getAuthenticatedUser(req);
-    const fileBuffer = fs.readFileSync(file.filepath);
-    const originalFilename = file.originalFilename || 'resume';
-    const fileName = `${user.id}/${Date.now()}_${originalFilename}`;
-
-    // Gracefully attempt storage upload if bucket is present
     try {
-        await supabase.storage.from('resumes').upload(fileName, fileBuffer, {
-            contentType: file.mimetype || 'application/pdf',
-            upsert: false,
-        });
-    } catch (storageErr) {
-        // Storage is optional; text extraction is primary
-        console.warn('Supabase storage upload skipped:', storageErr.message);
-    }
+        const fileBuffer = fs.readFileSync(file.filepath);
+        const originalFilename = String(file.originalFilename || 'resume').toLowerCase();
+        const safeFilename = originalFilename.replace(/[^a-z0-9._-]/g, '_');
 
-    if (originalFilename.endsWith('.pdf') || file.mimetype === 'application/pdf') {
-        const pdfParse = await import('pdf-parse');
-        const { text } = await pdfParse.default(fileBuffer);
-        return res.status(200).json({ text });
-    }
+        // Store uploaded file in user's private storage folder when Supabase admin is configured (real users only)
+        if (isServerSupabaseConfigured && !user.isDemo) {
+            try {
+                const storagePath = `${user.id}/${Date.now()}_${safeFilename}`;
+                await supabase.storage.from('resumes').upload(storagePath, fileBuffer, {
+                    contentType: file.mimetype || 'application/octet-stream',
+                    upsert: false,
+                });
+            } catch (storageErr) {
+                console.warn('Supabase storage upload skipped:', storageErr.message);
+            }
+        }
 
-    if (originalFilename.endsWith('.docx') || file.mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
-        const mammoth = await import('mammoth');
-        const result = await mammoth.extractRawText({ buffer: fileBuffer });
-        return res.status(200).json({ text: result.value });
-    }
+        if (originalFilename.endsWith('.pdf') || file.mimetype === 'application/pdf') {
+            const { PDFParse } = await import('pdf-parse');
+            const parser = new PDFParse({ data: fileBuffer });
+            try {
+                const result = await parser.getText();
+                return res.status(200).json({ text: result?.text || '' });
+            } finally {
+                await parser.destroy().catch(() => {});
+            }
+        }
 
-    if (originalFilename.endsWith('.txt') || file.mimetype === 'text/plain') {
-        return res.status(200).json({ text: fileBuffer.toString('utf8') });
-    }
+        if (
+            originalFilename.endsWith('.docx') ||
+            file.mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+        ) {
+            const mammoth = await import('mammoth');
+            const result = await mammoth.extractRawText({ buffer: fileBuffer });
+            return res.status(200).json({ text: result?.value || '' });
+        }
 
-    return res.status(400).json({ error: 'Unsupported file type. Please upload PDF, DOCX, or TXT.' });
+        if (originalFilename.endsWith('.txt') || file.mimetype === 'text/plain') {
+            return res.status(200).json({ text: fileBuffer.toString('utf8') });
+        }
+
+        return res.status(400).json({ error: 'Unsupported file type. Please upload PDF, DOCX, or TXT.' });
+    } finally {
+        await fs.promises.unlink(file.filepath).catch(() => {});
+    }
 }
 
 async function signupRequest(req, res) {
@@ -181,13 +241,19 @@ async function signupRequest(req, res) {
         });
     }
 
-    // In local development or when SMTP is unconfigured, log OTP and allow testing
-    console.log(`[CareerBoost Auth] Verification Code for ${normalizedEmail}: ${code}`);
-    return res.status(200).json({
-        verificationToken,
-        expiresInMinutes: 15,
-        devCode: code,
-        message: 'Verification code generated. (SMTP is not configured in .env, code provided for development testing)',
+    // In local development only when SMTP is unconfigured, allow testing
+    if (!IS_PRODUCTION) {
+        console.log(`[CareerBoost Auth] Verification Code generated for ${normalizedEmail}`);
+        return res.status(200).json({
+            verificationToken,
+            expiresInMinutes: 15,
+            devCode: code,
+            message: 'Verification code generated for local development.',
+        });
+    }
+
+    return res.status(503).json({
+        error: 'Email delivery is not configured on this server.',
     });
 }
 
@@ -198,6 +264,9 @@ async function signupVerify(req, res) {
     const { verificationToken, code, password } = await readJsonBody(req);
     if (!verificationToken || !code || !password) {
         return res.status(400).json({ error: 'Verification token, code, and password are required' });
+    }
+    if (!isServerSupabaseConfigured) {
+        return res.status(503).json({ error: 'Authentication service is not configured on the server.' });
     }
 
     const payload = verifySignedToken(verificationToken);
@@ -232,6 +301,10 @@ async function passwordResetRequest(req, res) {
     applyCors(res);
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
+    if (!isServerSupabaseConfigured) {
+        return res.status(503).json({ error: 'Password reset service is not configured on the server.' });
+    }
+
     const { email } = await readJsonBody(req);
     if (!email) return res.status(400).json({ error: 'Email is required' });
 
@@ -265,7 +338,7 @@ async function passwordResetRequest(req, res) {
         const { subject, html, text } = buildPasswordResetEmail({ resetUrl, expiresInMinutes: 30 });
         await sendMail({ to: normalizedEmail, subject, html, text });
     } else {
-        console.log(`[CareerBoost Auth] Password reset link for ${normalizedEmail}: ${resetUrl}`);
+        console.log('[CareerBoost Auth] Password reset requested, but SMTP is not configured.');
     }
 
     return res.status(200).json({ message: 'If the email exists, a password reset link has been sent.' });
@@ -275,8 +348,14 @@ async function passwordResetComplete(req, res) {
     applyCors(res);
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
+    if (!isServerSupabaseConfigured) {
+        return res.status(503).json({ error: 'Password reset service is not configured on the server.' });
+    }
+
     const { token, password } = await readJsonBody(req);
-    if (!token || !password) return res.status(400).json({ error: 'Reset token and password are required' });
+    if (!token || !password || String(password).length < 8) {
+        return res.status(400).json({ error: 'Reset token and a password of at least 8 characters are required' });
+    }
 
     const payload = verifySignedToken(token);
     if (payload.purpose !== 'password-reset') {
@@ -294,7 +373,10 @@ async function sendMailRoute(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
     const mailApiKey = process.env.MAIL_API_KEY;
-    if (mailApiKey && req.headers['x-mail-api-key'] !== mailApiKey) {
+    if (!mailApiKey) {
+        return res.status(503).json({ error: 'Mail relay is disabled: MAIL_API_KEY is not configured.' });
+    }
+    if (req.headers['x-mail-api-key'] !== mailApiKey) {
         return res.status(401).json({ error: 'Unauthorized' });
     }
 
@@ -319,21 +401,23 @@ async function aiStatusRoute(req, res) {
 
 async function aiEvaluateInterviewRoute(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-    const user = await getAuthenticatedUser(req);
+    await getAuthenticatedUser(req, true);
 
     const { role, difficulty = 'intermediate', question, answer } = await readJsonBody(req);
-    if (!question || !answer) {
+    const cleanQuestion = typeof question === 'string' ? question.trim() : String(question?.text || '').trim();
+    const cleanAnswer = String(answer || '').trim();
+    if (!cleanQuestion || !cleanAnswer) {
         return res.status(400).json({ error: 'question and answer are required' });
     }
 
     const config = getAiConfig();
 
     if (config.isConfigured) {
-        const systemPrompt = `You are a principal engineer and senior hiring interviewer evaluating candidates for ${role} (${difficulty} level).
-Evaluate the candidate's answer thoroughly and return ONLY a valid JSON object with EXACTLY these keys:
+        const systemPrompt = `You are a senior hiring interviewer evaluating candidates for ${role} (${difficulty} level).
+Evaluate the candidate's actual answer thoroughly and return ONLY a valid JSON object with EXACTLY these keys:
 {
   "score": <number between 0 and 100>,
-  "feedback": "<concise 2-sentence assessment of technical depth, clarity, and precision>",
+  "feedback": "<concise 2-sentence assessment of clarity, relevance, and depth>",
   "suggestions": ["<actionable recommendation 1>", "<actionable recommendation 2>"],
   "strengths": ["<strength 1>", "<strength 2>"],
   "weaknesses": ["<area for improvement>"],
@@ -342,8 +426,8 @@ Evaluate the candidate's answer thoroughly and return ONLY a valid JSON object w
 
         const userPrompt = `Role: ${role}
 Difficulty: ${difficulty}
-Interview Question: ${typeof question === 'string' ? question : question.text || ''}
-Candidate Answer: ${answer}`;
+Interview Question: ${cleanQuestion.slice(0, 1000)}
+Candidate Answer: ${cleanAnswer.slice(0, 4000)}`;
 
         const aiResponse = await callAiCompletion({
             systemPrompt,
@@ -357,63 +441,56 @@ Candidate Answer: ${answer}`;
             if (parsed && typeof parsed.score === 'number') {
                 return res.status(200).json({
                     ...parsed,
+                    aiAvailable: true,
                     isAiGenerated: true,
                     provider: aiResponse.provider,
                 });
             }
         }
+
+        return res.status(502).json({
+            aiAvailable: false,
+            isAiGenerated: false,
+            provider: 'none',
+            error: aiResponse.reason || 'AI evaluation failed or timed out.',
+        });
     }
 
-    // Semantic rule-based fallback when AI is unconfigured or unavailable
-    const words = String(answer).trim().split(/\s+/).filter(Boolean);
-    const lengthScore = Math.min(words.length / 100, 1) * 35;
-    const structureBonus = /\b(situation|task|action|result|example|trade-off|latency|scale)\b/i.test(answer) ? 20 : 5;
-    const baseScore = Math.min(Math.max(Math.round(40 + lengthScore + structureBonus), 20), 95);
-
-    return res.status(200).json({
-        score: baseScore,
-        feedback: words.length >= 50
-            ? 'Solid structured answer with relevant technical context. Demonstrates good understanding of core concepts.'
-            : 'Answer covers the basics but would benefit from greater technical depth, quantified metrics, and concrete examples.',
-        suggestions: [
-            'Structure your response using the STAR method (Situation, Task, Action, Result).',
-            'Explicitly discuss trade-offs, edge cases, and performance considerations.',
-        ],
-        strengths: words.length >= 40 ? ['Clear conceptual phrasing', 'Direct answer to the prompt'] : ['Relevant topic direction'],
-        weaknesses: words.length < 40 ? ['Response is brief; elaborate with implementation specifics'] : ['Could include more production architectural trade-offs'],
-        confidence: Math.round((baseScore / 100) * 10) / 10,
+    return res.status(503).json({
+        aiAvailable: false,
         isAiGenerated: false,
-        provider: 'semantic-rules-engine',
-        fallbackReason: config.isConfigured ? 'AI model timed out; running semantic fallback' : 'AI provider not configured in .env',
+        provider: 'none',
+        error: 'AI API key is not configured on the server. Using client-side rule checker instead.',
     });
 }
 
 async function aiAnalyzeResumeRoute(req, res) {
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
-    await getAuthenticatedUser(req);
+    await getAuthenticatedUser(req, true);
 
     const { resumeText, targetRole = 'Full Stack Developer', jobDescription = '' } = await readJsonBody(req);
-    if (!resumeText || resumeText.length < 40) {
-        return res.status(400).json({ error: 'Valid resumeText is required' });
+    const cleanResume = String(resumeText || '').trim();
+    if (!cleanResume || cleanResume.length < 30) {
+        return res.status(400).json({ error: 'Resume text must be at least 30 characters.' });
     }
 
     const config = getAiConfig();
 
     if (config.isConfigured) {
-        const systemPrompt = `You are an elite technical recruiter and ATS parsing specialist for high-growth tech firms.
-Evaluate this resume against target role "${targetRole}" and optional job description.
+        const systemPrompt = `You are a helpful career advisor and technical recruiter.
+Evaluate this resume for the role "${String(targetRole).slice(0, 120)}" and optional job description using plain, simple English.
 Return ONLY a valid JSON object with EXACTLY these keys:
 {
-  "atsScore": <number 0-100>,
+  "score": <number 0-100>,
   "missingSkills": ["<skill1>", "<skill2>", "<skill3>"],
   "strengths": ["<strength1>", "<strength2>"],
   "suggestions": ["<suggestion1>", "<suggestion2>", "<suggestion3>"]
 }`;
 
         const userPrompt = `Target Role: ${targetRole}
-Job Description: ${jobDescription || 'Standard industry requirements for ' + targetRole}
+Job Description: ${String(jobDescription || '').slice(0, 2000) || 'Standard industry requirements for ' + targetRole}
 Resume Content:
-${resumeText.slice(0, 3500)}`;
+${cleanResume.slice(0, 4500)}`;
 
         const aiResponse = await callAiCompletion({
             systemPrompt,
@@ -424,28 +501,34 @@ ${resumeText.slice(0, 3500)}`;
 
         if (aiResponse.success) {
             const parsed = parseModelJson(aiResponse.content, null);
-            if (parsed && typeof parsed.atsScore === 'number') {
+            const numericScore = typeof parsed?.score === 'number' ? parsed.score : parsed?.atsScore;
+            if (parsed && typeof numericScore === 'number') {
                 return res.status(200).json({
-                    ...parsed,
+                    score: numericScore,
+                    atsScore: numericScore,
+                    missingSkills: Array.isArray(parsed.missingSkills) ? parsed.missingSkills : [],
+                    strengths: Array.isArray(parsed.strengths) ? parsed.strengths : [],
+                    suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions : [],
+                    aiAvailable: true,
                     isAiGenerated: true,
                     provider: aiResponse.provider,
                 });
             }
         }
+
+        return res.status(502).json({
+            aiAvailable: false,
+            isAiGenerated: false,
+            provider: 'none',
+            error: aiResponse.reason || 'AI resume check failed or timed out.',
+        });
     }
 
-    // Semantic rule-based fallback
-    return res.status(200).json({
-        atsScore: 78,
-        missingSkills: ['System Design', 'Docker', 'AWS / Cloud Architecture'],
-        strengths: ['Identifiable work history sections', 'Relevant technical keywords present'],
-        suggestions: [
-            'Quantify impact with measurable business outcomes (e.g. "reduced latency by 40%").',
-            'Add modern cloud deployment and containerization keywords.',
-        ],
+    return res.status(503).json({
+        aiAvailable: false,
         isAiGenerated: false,
-        provider: 'ats-semantic-parser',
-        fallbackReason: config.isConfigured ? 'AI model timed out; using semantic parser' : 'AI provider not configured in .env',
+        provider: 'none',
+        error: 'AI API key is not configured on the server. Using local rule-based resume checker.',
     });
 }
 
@@ -760,7 +843,15 @@ async function roadmapsRoute(req, res) {
 
 async function portfoliosRoute(req, res) {
     if (req.method === 'GET' && req.query.slug) {
-        const { data, error } = await supabase.from('portfolios').select('*').eq('slug', req.query.slug).single();
+        if (!isServerSupabaseConfigured) {
+            return res.status(503).json({ error: 'Database service not configured' });
+        }
+        const { data, error } = await supabase
+            .from('portfolios')
+            .select('slug, name, title, bio, skills, experience, education, projects, social_links, theme, published, updated_at')
+            .eq('slug', String(req.query.slug).toLowerCase())
+            .eq('published', true)
+            .single();
         if (error || !data) return res.status(404).json({ error: 'Not found' });
         return res.status(200).json(data);
     }
@@ -855,6 +946,10 @@ export default async function handler(req, res) {
 
     if (req.method === 'OPTIONS') {
         return res.status(204).end();
+    }
+
+    if (!checkRateLimit(req, res, routeName)) {
+        return;
     }
 
     try {

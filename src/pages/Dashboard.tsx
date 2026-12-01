@@ -7,12 +7,9 @@ import {
   Compass,
   Globe,
   ArrowRight,
-  CheckCircle2,
   Clock,
-  Sparkles,
-  TrendingUp,
-  Award,
-  ChevronRight
+  ChevronRight,
+  AlertCircle
 } from 'lucide-react';
 import {
   LineChart,
@@ -32,13 +29,15 @@ import {
   getSavedJobs,
   getUserProgress,
   getSavedRoadmaps,
+  getUserPortfolio,
   subscribeToUserChanges,
   type UserStats,
   type ResumeRecord,
   type InterviewRecord,
   type UserProfile,
   type Progress,
-  type RoadmapRecord
+  type RoadmapRecord,
+  type PortfolioRecord
 } from '../lib/database';
 
 interface TimelineItem {
@@ -54,6 +53,7 @@ export default function Dashboard() {
   const { user } = useAuth();
 
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [stats, setStats] = useState<UserStats>({ user_id: '', xp: 0, level: 1 });
   const [resumes, setResumes] = useState<ResumeRecord[]>([]);
@@ -61,6 +61,7 @@ export default function Dashboard() {
   const [savedJobs, setSavedJobs] = useState<string[]>([]);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [roadmaps, setRoadmaps] = useState<RoadmapRecord[]>([]);
+  const [portfolio, setPortfolio] = useState<PortfolioRecord | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -72,7 +73,7 @@ export default function Dashboard() {
       }
 
       try {
-        const [userProfile, userStats, savedRes, savedInts, savedJobList, userProg, savedRoadmaps] =
+        const [userProfile, userStats, savedRes, savedInts, savedJobList, userProg, savedRoadmaps, userPortfolio] =
           await Promise.all([
             getUserProfile(user.id),
             getUserStats(user.id),
@@ -81,6 +82,7 @@ export default function Dashboard() {
             getSavedJobs(user.id),
             getUserProgress(user.id),
             getSavedRoadmaps(user.id),
+            getUserPortfolio(user.id),
           ]);
 
         if (isMounted) {
@@ -91,9 +93,13 @@ export default function Dashboard() {
           setSavedJobs(savedJobList);
           setProgress(userProg);
           setRoadmaps(savedRoadmaps);
+          setPortfolio(userPortfolio);
         }
       } catch (err) {
         console.error('Failed to load dashboard:', err);
+        if (isMounted) {
+          setLoadError(err instanceof Error ? err.message : 'Unable to load some dashboard data.');
+        }
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -224,6 +230,12 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6 pb-12 max-w-6xl mx-auto text-[#191C19] dark:text-[#EDF0EC]">
+      {loadError && (
+        <div className="p-3.5 rounded-xl bg-[#FFDAD6]/60 text-[#BA1A1A] border border-[#FFDAD6] text-xs font-medium flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{loadError}</span>
+        </div>
+      )}
       {/* 1. Header & Recommended Next Step */}
       <div className="bg-white dark:bg-[#1A221F] rounded-2xl border border-[#E5E3DC] dark:border-[#2D3934] p-6 sm:p-8 space-y-6 shadow-xs">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E5E3DC]/80 dark:border-[#2D3934] pb-6">
@@ -356,7 +368,11 @@ export default function Dashboard() {
                 Career Roadmap
               </div>
               <p className="text-[11px] text-[#616B66] dark:text-[#8D9F95] mt-0.5">
-                {roadmaps.length > 0 ? `${roadmaps.length} active path` : 'Plan skills'}
+                {progress?.completed_skills?.length
+                  ? `${progress.completed_skills.length} skills completed`
+                  : roadmaps.length > 0
+                  ? `${roadmaps.length} active path`
+                  : 'Plan skills'}
               </p>
             </div>
           </Link>
@@ -494,8 +510,10 @@ export default function Dashboard() {
                   className="flex items-center justify-between p-3.5 rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] hover:bg-[#F7F6F2] dark:hover:bg-[#202925] transition-colors"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="w-6 h-6 rounded-full bg-[#E5E3DC] text-[#616B66] flex items-center justify-center text-xs font-bold">
-                      3
+                    <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
+                      portfolio ? 'bg-[#002720] text-white' : 'bg-[#E5E3DC] text-[#616B66]'
+                    }`}>
+                      {portfolio ? '✓' : '3'}
                     </span>
                     <div>
                       <div className="text-xs font-bold text-[#002720] dark:text-white">Build Your Portfolio</div>

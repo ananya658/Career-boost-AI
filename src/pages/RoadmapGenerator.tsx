@@ -5,14 +5,10 @@ import {
   Target,
   Sparkles,
   ExternalLink,
-  BookOpen,
-  Plus,
-  X,
   History,
   Trash2,
-  ChevronRight,
-  Clock,
-  Compass
+  Plus,
+  X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { generateRoadmap, roadmaps, type RoadmapStep } from '../lib/roadmapData';
@@ -180,12 +176,19 @@ export default function RoadmapGenerator() {
     setError(null);
 
     try {
-      const roadmap = generateRoadmap(targetRole, userSkills, completedSkills);
+      const roadmap = generateRoadmap(targetRole, userSkills, completedSkills, {
+        skillLevel,
+        careerGoal,
+      });
       const newId = crypto.randomUUID();
+      const formattedGoal =
+        careerGoal.trim() && careerGoal.trim() !== targetRole
+          ? `${targetRole} — ${careerGoal.trim()}`
+          : targetRole;
 
       const newRoadmap: GeneratedRoadmap = {
         id: newId,
-        goal: targetRole,
+        goal: formattedGoal,
         level: skillLevel,
         matchPercentage: roadmap.matchPercentage,
         missingSkills: roadmap.missingSkills,
@@ -193,12 +196,9 @@ export default function RoadmapGenerator() {
         createdAt: new Date().toISOString(),
       };
 
-      setActiveRoadmap(newRoadmap);
-      setActiveTab('current');
-
       const saved = await saveRoadmapRecord(user.id, {
         id: newId,
-        goal: targetRole,
+        goal: formattedGoal,
         skill_level: skillLevel,
         current_skills: userSkills,
         match_percentage: roadmap.matchPercentage,
@@ -206,10 +206,12 @@ export default function RoadmapGenerator() {
         steps: roadmap.steps,
       });
 
+      setActiveRoadmap(newRoadmap);
+      setActiveTab('current');
       setAllSavedRoadmaps((prev) => [saved, ...prev.filter((r) => r.id !== saved.id)]);
-      await logUserActivity(user.id, 'roadmap_generated', `Generated new career roadmap for ${targetRole}`);
-    } catch {
-      setError('Could not generate roadmap.');
+      await logUserActivity(user.id, 'roadmap_generated', `Created career roadmap for ${formattedGoal}`);
+    } catch (genErr: unknown) {
+      setError(genErr instanceof Error ? genErr.message : 'Could not generate roadmap.');
     } finally {
       setGenerating(false);
     }
@@ -217,54 +219,71 @@ export default function RoadmapGenerator() {
 
   const toggleStep = async (stepId: string) => {
     if (!user || !activeRoadmap) return;
+    setError(null);
 
     let toggledSkill: string | undefined;
+    let nextCheckedState = false;
 
     const updatedSteps = activeRoadmap.steps.map((step) => {
       if (step.id === stepId) {
-        const nextCompleted = !step.completed;
-        if (nextCompleted && step.relatedSkill) {
+        nextCheckedState = !step.completed;
+        if (step.relatedSkill) {
           toggledSkill = step.relatedSkill;
         }
-        return { ...step, completed: nextCompleted };
+        return { ...step, completed: nextCheckedState };
       }
       return step;
     });
 
+    const previousRoadmap = activeRoadmap;
     const updatedRoadmap = { ...activeRoadmap, steps: updatedSteps };
     setActiveRoadmap(updatedRoadmap);
 
-    await updateRoadmapRecord(user.id, activeRoadmap.id, { steps: updatedSteps });
+    try {
+      await updateRoadmapRecord(user.id, activeRoadmap.id, { steps: updatedSteps });
 
-    if (toggledSkill) {
-      const merged = mergeUniqueSkills(completedSkills, [toggledSkill]);
-      setCompletedSkills(merged);
-      await upsertUserProgress({ user_id: user.id, completed_skills: merged });
-      await awardXp(user.id, 50);
-      await logUserActivity(user.id, 'milestone_completed', `Completed roadmap milestone: ${toggledSkill}`);
+      if (toggledSkill) {
+        const nextCompletedSkills = nextCheckedState
+          ? mergeUniqueSkills(completedSkills, [toggledSkill])
+          : completedSkills.filter((s) => s.toLowerCase() !== toggledSkill!.toLowerCase());
+        setCompletedSkills(nextCompletedSkills);
+        await upsertUserProgress({ user_id: user.id, completed_skills: nextCompletedSkills });
+
+        if (nextCheckedState) {
+          await awardXp(user.id, 50);
+          await logUserActivity(user.id, 'milestone_completed', `Completed roadmap step: ${toggledSkill}`);
+        }
+      }
+    } catch (toggleErr: unknown) {
+      setActiveRoadmap(previousRoadmap);
+      setError(toggleErr instanceof Error ? toggleErr.message : 'Could not save your progress.');
     }
   };
 
   const handleDeleteRoadmap = async (id: string) => {
     if (!user) return;
-    await deleteRoadmapRecord(user.id, id);
-    const filtered = allSavedRoadmaps.filter((r) => r.id !== id);
-    setAllSavedRoadmaps(filtered);
-    if (activeRoadmap?.id === id) {
-      if (filtered.length > 0) {
-        const next = filtered[0];
-        setActiveRoadmap({
-          id: next.id,
-          goal: next.goal,
-          level: next.skill_level || 'intermediate',
-          matchPercentage: next.match_percentage || 50,
-          missingSkills: next.missing_skills || [],
-          steps: (next.steps as RoadmapStep[]) || [],
-          createdAt: next.created_at || new Date().toISOString(),
-        });
-      } else {
-        setActiveRoadmap(null);
+    try {
+      await deleteRoadmapRecord(user.id, id);
+      const filtered = allSavedRoadmaps.filter((r) => r.id !== id);
+      setAllSavedRoadmaps(filtered);
+      if (activeRoadmap?.id === id) {
+        if (filtered.length > 0) {
+          const next = filtered[0];
+          setActiveRoadmap({
+            id: next.id,
+            goal: next.goal,
+            level: next.skill_level || 'intermediate',
+            matchPercentage: next.match_percentage || 50,
+            missingSkills: next.missing_skills || [],
+            steps: (next.steps as RoadmapStep[]) || [],
+            createdAt: next.created_at || new Date().toISOString(),
+          });
+        } else {
+          setActiveRoadmap(null);
+        }
       }
+    } catch (delErr: unknown) {
+      setError(delErr instanceof Error ? delErr.message : 'Could not delete roadmap.');
     }
   };
 
@@ -278,7 +297,8 @@ export default function RoadmapGenerator() {
       steps: (record.steps as RoadmapStep[]) || [],
       createdAt: record.created_at || new Date().toISOString(),
     });
-    setTargetRole(record.goal);
+    const matchedRole = roleOptions.find((r) => record.goal.startsWith(r)) || 'Full Stack Developer';
+    setTargetRole(matchedRole);
     setActiveTab('current');
   };
 
@@ -627,24 +647,41 @@ export default function RoadmapGenerator() {
                             >
                               {step.completed && <CheckCircle2 className="w-4 h-4 text-white" />}
                             </button>
-                            <div className="space-y-1">
-                              <div
-                                className={`text-xs font-semibold ${
-                                  step.completed
-                                    ? 'line-through text-[#616B66] dark:text-[#8D9F95]'
-                                    : 'text-[#002720] dark:text-white'
-                                }`}
-                              >
-                                {step.title}
+                            <div className="space-y-1.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={`text-xs font-semibold ${
+                                    step.completed
+                                      ? 'line-through text-[#616B66] dark:text-[#8D9F95]'
+                                      : 'text-[#002720] dark:text-white'
+                                  }`}
+                                >
+                                  {step.title}
+                                </span>
+                                {step.priority === 'high' && !step.completed && (
+                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#FFF3EE] text-[#C96F50] border border-[#F3D7CD]">
+                                    Skill to learn
+                                  </span>
+                                )}
+                                {step.alreadyKnown && !step.completed && (
+                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#DBE6D8] text-[#002720]">
+                                    In your skills
+                                  </span>
+                                )}
                               </div>
                               <p className="text-[11px] text-[#48534E] dark:text-[#9BAAA3] leading-relaxed">
                                 {step.description}
                               </p>
+                              {step.projectIdea && (
+                                <p className="text-[11px] text-[#173D35] dark:text-[#88D3BF] font-medium">
+                                  Practice project: {step.projectIdea}
+                                </p>
+                              )}
                             </div>
                           </div>
 
                           {step.resources && step.resources.length > 0 && (
-                            <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                            <div className="flex flex-wrap items-center gap-2 shrink-0 self-end sm:self-center">
                               {step.resources.map((res, rIdx) => (
                                 <a
                                   key={rIdx}
@@ -653,7 +690,7 @@ export default function RoadmapGenerator() {
                                   rel="noreferrer"
                                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#002720] dark:text-[#A7DFCE] hover:underline bg-white dark:bg-[#1A221F] px-2.5 py-1 rounded-lg border border-[#E5E3DC]"
                                 >
-                                  <span>{res.title}</span>
+                                  <span>{res.name || res.title || 'Learning Guide'}</span>
                                   <ExternalLink className="w-3 h-3" />
                                 </a>
                               ))}

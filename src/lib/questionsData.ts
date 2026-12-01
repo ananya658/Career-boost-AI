@@ -165,12 +165,18 @@ const devOpsSeeds: TopicSeed[] = [
   { text: 'How do you diagnose performance regressions after release?', category: 'Operations', difficulty: 'intermediate', expectedKeywords: ['baseline', 'regression', 'metrics', 'profiling'] },
 ];
 
+const behavioralSeeds: TopicSeed[] = [
+  { text: 'Tell me about a time you faced a tight deadline or conflicting priorities. How did you handle it?', category: 'Behavioral', difficulty: 'beginner', expectedKeywords: ['situation', 'task', 'action', 'result', 'prioritize'] },
+  { text: 'Describe a difficult bug or project setback you solved and what you learned from it.', category: 'Behavioral', difficulty: 'intermediate', expectedKeywords: ['issue', 'debug', 'solution', 'learned', 'outcome'] },
+  { text: 'Tell me about a time you disagreed with a teammate or stakeholder on a technical decision.', category: 'Behavioral', difficulty: 'advanced', expectedKeywords: ['perspective', 'trade-off', 'collaboration', 'consensus', 'result'] },
+];
+
 export const questionsBank: Record<string, Question[]> = {
-  'Frontend Developer': createQuestionSet('fe', frontendSeeds),
-  'Backend Developer': createQuestionSet('be', backendSeeds),
-  'Full Stack Developer': createQuestionSet('fs', fullStackSeeds),
-  'Data Analyst': createQuestionSet('da', dataAnalystSeeds),
-  'DevOps Engineer': createQuestionSet('do', devOpsSeeds),
+  'Frontend Developer': createQuestionSet('fe', [...frontendSeeds, ...behavioralSeeds]),
+  'Backend Developer': createQuestionSet('be', [...backendSeeds, ...behavioralSeeds]),
+  'Full Stack Developer': createQuestionSet('fs', [...fullStackSeeds, ...behavioralSeeds]),
+  'Data Analyst': createQuestionSet('da', [...dataAnalystSeeds, ...behavioralSeeds]),
+  'DevOps Engineer': createQuestionSet('do', [...devOpsSeeds, ...behavioralSeeds]),
 };
 
 export function getQuestionsForRole(role: string, difficulty: 'beginner' | 'intermediate' | 'advanced'): Question[] {

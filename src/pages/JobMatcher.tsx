@@ -15,7 +15,7 @@ import {
   AlertCircle,
   History,
   Trash2,
-  Check
+  Search
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -26,6 +26,7 @@ import {
 import { sampleJobs } from '../lib/jobsData';
 import {
   getUserProfile,
+  getSavedResumes,
   mergeUniqueSkills,
   upsertUserProfile,
   getSavedJobs,
@@ -36,7 +37,8 @@ import {
   subscribeToUserChanges,
   logUserActivity,
   awardXp,
-  type JobMatchRecord
+  type JobMatchRecord,
+  type ResumeRecord
 } from '../lib/database';
 import { extractSkillsFromText } from '../lib/skills';
 import supabase, { isSupabaseConfigured } from '../lib/supabase';
@@ -63,20 +65,25 @@ export default function JobMatcher() {
 
   // Profile & resume inputs
   const [resumeText, setResumeText] = useState('');
+  const [savedResumes, setSavedResumes] = useState<ResumeRecord[]>([]);
+  const [selectedResumeId, setSelectedResumeId] = useState('');
   const [manualSkillInput, setManualSkillInput] = useState('');
   const [skills, setSkills] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<'match' | 'title' | 'company'>('match');
   const [selectedRole, setSelectedRole] = useState('All Roles');
-  const [yearsExperience, setYearsExperience] = useState('1-3 Years');
+  const [yearsExperience, setYearsExperience] = useState('All Levels');
   const [locationFilter, setLocationFilter] = useState('All Locations');
 
   // Custom Job Description Mode
-  const [customJobTitle, setCustomJobTitle] = useState('Senior Software Engineer');
+  const [customJobTitle, setCustomJobTitle] = useState('Software Engineer');
   const [customJobCompany, setCustomJobCompany] = useState('Target Company');
   const [customJobDescription, setCustomJobDescription] = useState('');
   const [customMatchResult, setCustomMatchResult] = useState<MatchResult | null>(null);
 
   // Results & Saved state
   const [jobsCatalog, setJobsCatalog] = useState(sampleJobs);
+  const [usingDatabaseJobs, setUsingDatabaseJobs] = useState(false);
   const [results, setResults] = useState<MatchResult[]>([]);
   const [savedJobIds, setSavedJobIds] = useState<string[]>([]);
   const [savedAnalyses, setSavedAnalyses] = useState<JobMatchRecord[]>([]);
@@ -94,42 +101,48 @@ export default function JobMatcher() {
       }
 
       try {
-        const [profile, saved, pastMatches] = await Promise.all([
+        const [profile, saved, pastMatches, userResumes] = await Promise.all([
           getUserProfile(user.id),
           getSavedJobs(user.id),
           getSavedJobMatches(user.id),
+          getSavedResumes(user.id),
         ]);
 
         if (isMounted) {
-          if (profile?.skills?.length) {
-            setSkills(profile.skills);
-          } else {
-            setSkills(['React', 'TypeScript', 'Node.js', 'SQL']);
-          }
+          const activeSkills = profile?.skills?.length
+            ? profile.skills
+            : ['React', 'TypeScript', 'Node.js', 'SQL'];
+          setSkills(activeSkills);
+          setSavedResumes(userResumes);
 
           if (profile?.resume_text) {
             setResumeText(profile.resume_text);
+          } else if (userResumes.length > 0) {
+            setResumeText(userResumes[0].content);
+            setSelectedResumeId(userResumes[0].id);
           }
 
           setSavedJobIds(saved);
           setSavedAnalyses(pastMatches);
 
+          let catalogToUse = sampleJobs;
           if (isSupabaseConfigured) {
-            const { data: dbJobs } = await supabase.from('jobs').select('*');
-            if (dbJobs && dbJobs.length > 0) {
+            const { data: dbJobs, error: jobsError } = await supabase.from('jobs').select('*');
+            if (!jobsError && dbJobs && dbJobs.length > 0) {
+              catalogToUse = dbJobs;
               setJobsCatalog(dbJobs);
+              setUsingDatabaseJobs(true);
             }
           }
 
-          const initialMatches = matchJobs(
-            profile?.skills?.length ? profile.skills : ['React', 'TypeScript', 'Node.js'],
-            sampleJobs,
-            12
-          );
+          const initialMatches = matchJobs(activeSkills, catalogToUse, 25);
           setResults(initialMatches);
         }
       } catch (err) {
         console.error('Job matcher load error:', err);
+        if (isMounted) {
+          setError(err instanceof Error ? err.message : 'Unable to load saved job data.');
+        }
       } finally {
         if (isMounted) setLoadingProfile(false);
       }
@@ -153,6 +166,7 @@ export default function JobMatcher() {
   }, [user]);
 
   const visibleJobs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return jobsCatalog.filter((job) => {
       const roleMatch =
         selectedRole === 'All Roles' ||
@@ -161,9 +175,29 @@ export default function JobMatcher() {
         locationFilter === 'All Locations' ||
         (locationFilter === 'Remote' && (job.location?.toLowerCase().includes('remote') || !job.location)) ||
         (locationFilter !== 'Remote' && job.location?.toLowerCase().includes(locationFilter.toLowerCase()));
-      return roleMatch && locMatch;
+      const expMatch =
+        yearsExperience === 'All Levels' ||
+        !job.experience_level ||
+        job.experience_level.toLowerCase().includes(yearsExperience.toLowerCase());
+      const queryMatch =
+        !q ||
+        job.title.toLowerCase().includes(q) ||
+        job.company.toLowerCase().includes(q) ||
+        job.description.toLowerCase().includes(q) ||
+        (job.required_skills || []).some((s) => s.toLowerCase().includes(q));
+      return roleMatch && locMatch && expMatch && queryMatch;
     });
-  }, [jobsCatalog, selectedRole, locationFilter]);
+  }, [jobsCatalog, selectedRole, locationFilter, yearsExperience, searchQuery]);
+
+  const displayedResults = useMemo(() => {
+    const filteredIds = new Set(visibleJobs.map((j) => j.id));
+    const filtered = results.filter((r) => filteredIds.has(r.job.id));
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'title') return a.job.title.localeCompare(b.job.title);
+      if (sortBy === 'company') return a.job.company.localeCompare(b.job.company);
+      return b.score - a.score || b.matchedSkills.length - a.matchedSkills.length;
+    });
+  }, [results, visibleJobs, sortBy]);
 
   const addSkill = () => {
     const trimmed = manualSkillInput.trim();
@@ -198,7 +232,14 @@ export default function JobMatcher() {
 
     try {
       let extractedText = '';
-      if (token) {
+      const lowerName = file.name.toLowerCase();
+
+      if (lowerName.endsWith('.txt')) {
+        extractedText = await file.text();
+      } else {
+        if (!token) {
+          throw new Error('Please sign in to upload PDF or DOCX files, or paste your resume text.');
+        }
         const formData = new FormData();
         formData.append('resume', file);
         const res = await fetch('/api/parse-resume-file', {
@@ -206,14 +247,15 @@ export default function JobMatcher() {
           headers: { Authorization: `Bearer ${token}` },
           body: formData,
         });
-        if (res.ok) {
-          const data = await res.json();
-          extractedText = data.text || '';
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error || 'Unable to read uploaded document.');
         }
+        extractedText = data.text || '';
       }
 
-      if (!extractedText) {
-        extractedText = await file.text();
+      if (!extractedText.trim()) {
+        throw new Error('No text could be extracted from that file. Please paste your resume text.');
       }
 
       setResumeText(extractedText);
@@ -228,8 +270,12 @@ export default function JobMatcher() {
           resume_text: extractedText,
         });
       }
-    } catch {
-      setError('Unable to parse document. Please paste the resume text directly.');
+    } catch (uploadErr: unknown) {
+      setError(
+        uploadErr instanceof Error
+          ? uploadErr.message
+          : 'Unable to parse document. Please paste the resume text directly.'
+      );
     } finally {
       setUploadingFile(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -290,7 +336,7 @@ export default function JobMatcher() {
         setSavedAnalyses((prev) => [savedRecord, ...prev.filter((m) => m.id !== savedRecord.id)]);
         await logUserActivity(user.id, 'job_match', `Matched with ${customJobTitle} (${match.score}% fit)`);
       } else {
-        const matches = matchJobs(mergedSkills, visibleJobs, 15);
+        const matches = matchJobs(mergedSkills, jobsCatalog, 25);
         setResults(matches);
       }
 
@@ -310,17 +356,27 @@ export default function JobMatcher() {
 
   const handleToggleSave = async (jobId: string, score: number) => {
     if (!user) return;
-    const { saved } = await toggleSaveJob(user.id, jobId, score);
-    setSavedJobIds((prev) => (saved ? [...prev, jobId] : prev.filter((id) => id !== jobId)));
-    if (saved) {
-      await logUserActivity(user.id, 'saved_job', `Bookmarked job ${jobId}`);
+    setError(null);
+    try {
+      const { saved } = await toggleSaveJob(user.id, jobId, score);
+      setSavedJobIds((prev) => (saved ? [...prev, jobId] : prev.filter((id) => id !== jobId)));
+      if (saved) {
+        await logUserActivity(user.id, 'saved_job', `Saved job role`);
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not update saved job.');
     }
   };
 
   const handleDeleteAnalysis = async (id: string) => {
     if (!user) return;
-    await deleteJobMatch(user.id, id);
-    setSavedAnalyses((prev) => prev.filter((a) => a.id !== id));
+    setError(null);
+    try {
+      await deleteJobMatch(user.id, id);
+      setSavedAnalyses((prev) => prev.filter((a) => a.id !== id));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not delete past job match.');
+    }
   };
 
   const handleRevisitAnalysis = (analysis: JobMatchRecord) => {
@@ -432,27 +488,52 @@ export default function JobMatcher() {
         <div className="bg-white dark:bg-[#1A221F] rounded-2xl p-6 sm:p-7 space-y-6 border border-[#E5E3DC] dark:border-[#2D3934] shadow-xs">
           {/* Resume Input & Upload */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-semibold text-[#002720] dark:text-white flex items-center gap-2">
                 <FileText className="w-4 h-4 text-[#002720] dark:text-[#A7DFCE]" />
-                Your Resume Text or File
+                Your Resume Text or Saved Resume
               </label>
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileUpload}
-                accept=".pdf,.docx,.txt"
-                className="hidden"
-              />
-              <button
-                type="button"
-                disabled={uploadingFile}
-                onClick={() => fileInputRef.current?.click()}
-                className="text-xs text-[#002720] dark:text-[#A7DFCE] hover:underline font-semibold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
-              >
-                {uploadingFile ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-                Upload PDF / DOCX
-              </button>
+              <div className="flex items-center gap-3">
+                {savedResumes.length > 0 && (
+                  <select
+                    value={selectedResumeId}
+                    onChange={(e) => {
+                      const chosenId = e.target.value;
+                      setSelectedResumeId(chosenId);
+                      const chosen = savedResumes.find((r) => r.id === chosenId);
+                      if (chosen) {
+                        setResumeText(chosen.content);
+                        const parsed = extractSkillsFromText(chosen.content);
+                        setSkills((prev) => mergeUniqueSkills(prev, parsed));
+                      }
+                    }}
+                    className="rounded-lg border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-2.5 py-1 text-xs text-[#002720] dark:text-white outline-none"
+                  >
+                    <option value="">Load a saved resume...</option>
+                    {savedResumes.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.title} ({r.ats_score}/100)
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileUpload}
+                  accept=".pdf,.docx,.txt"
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={uploadingFile}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="text-xs text-[#002720] dark:text-[#A7DFCE] hover:underline font-semibold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                >
+                  {uploadingFile ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+                  Upload PDF / DOCX
+                </button>
+              </div>
             </div>
             <textarea
               rows={3}
@@ -557,54 +638,88 @@ export default function JobMatcher() {
             </div>
           )}
 
-          {/* Filter options for curated mode */}
+          {/* Filter & Search options for curated mode */}
           {activeTab === 'curated' && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 border-t border-[#E5E3DC]/80 dark:border-[#2D3934]">
-              <div>
-                <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
-                  Filter by Role
-                </label>
-                <select
-                  value={selectedRole}
-                  onChange={(e) => setSelectedRole(e.target.value)}
-                  className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3 py-2 text-xs outline-none focus:border-[#002720] text-[#002720] dark:text-white transition-colors"
-                >
-                  {ROLES.map((role) => (
-                    <option key={role} value={role}>{role}</option>
-                  ))}
-                </select>
+            <div className="space-y-4 pt-4 border-t border-[#E5E3DC]/80 dark:border-[#2D3934]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
+                    Search Roles, Skills, or Companies
+                  </label>
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-[#616B66] absolute left-3 top-2.5" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search React, Remote, Data..."
+                      className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] pl-8 pr-3 py-2 text-xs outline-none focus:border-[#002720] text-[#002720] dark:text-white transition-colors"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
+                    Sort Results By
+                  </label>
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value as 'match' | 'title' | 'company')}
+                    className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3 py-2 text-xs outline-none focus:border-[#002720] text-[#002720] dark:text-white transition-colors"
+                  >
+                    <option value="match">Best Skill Match First</option>
+                    <option value="title">Job Title (A-Z)</option>
+                    <option value="company">Company Name (A-Z)</option>
+                  </select>
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
-                  Experience Level
-                </label>
-                <select
-                  value={yearsExperience}
-                  onChange={(e) => setYearsExperience(e.target.value)}
-                  className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3 py-2 text-xs outline-none focus:border-[#002720] text-[#002720] dark:text-white transition-colors"
-                >
-                  <option value="0-1 Years">Entry / Junior Level</option>
-                  <option value="1-3 Years">Mid-Level (1-3 yrs)</option>
-                  <option value="3-5 Years">Senior Level (3-5 yrs)</option>
-                  <option value="5+ Years">Lead / Staff (5+ yrs)</option>
-                </select>
-              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
+                    Filter by Role
+                  </label>
+                  <select
+                    value={selectedRole}
+                    onChange={(e) => setSelectedRole(e.target.value)}
+                    className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3 py-2 text-xs outline-none focus:border-[#002720] text-[#002720] dark:text-white transition-colors"
+                  >
+                    {ROLES.map((role) => (
+                      <option key={role} value={role}>{role}</option>
+                    ))}
+                  </select>
+                </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
-                  Location
-                </label>
-                <select
-                  value={locationFilter}
-                  onChange={(e) => setLocationFilter(e.target.value)}
-                  className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3 py-2 text-xs outline-none focus:border-[#002720] text-[#002720] dark:text-white transition-colors"
-                >
-                  <option value="All Locations">All Locations</option>
-                  <option value="Remote">Remote Only</option>
-                  <option value="San Francisco">San Francisco Bay Area</option>
-                  <option value="New York">New York Metro</option>
-                </select>
+                <div>
+                  <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
+                    Experience Level
+                  </label>
+                  <select
+                    value={yearsExperience}
+                    onChange={(e) => setYearsExperience(e.target.value)}
+                    className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3 py-2 text-xs outline-none focus:border-[#002720] text-[#002720] dark:text-white transition-colors"
+                  >
+                    <option value="All Levels">All Experience Levels</option>
+                    <option value="Entry">Entry / Junior Level</option>
+                    <option value="Mid-Level">Mid-Level</option>
+                    <option value="Senior">Senior Level</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#002720] dark:text-white mb-1.5">
+                    Location
+                  </label>
+                  <select
+                    value={locationFilter}
+                    onChange={(e) => setLocationFilter(e.target.value)}
+                    className="w-full rounded-xl border border-[#E5E3DC] dark:border-[#2D3934] bg-[#F7F6F2] dark:bg-[#202925] px-3 py-2 text-xs outline-none focus:border-[#002720] text-[#002720] dark:text-white transition-colors"
+                  >
+                    <option value="All Locations">All Locations</option>
+                    <option value="Remote">Remote Only</option>
+                    <option value="San Francisco">San Francisco Bay Area</option>
+                    <option value="New York">New York Metro</option>
+                  </select>
+                </div>
               </div>
             </div>
           )}
@@ -653,7 +768,7 @@ export default function JobMatcher() {
               <History className="w-10 h-10 text-[#616B66] mx-auto" />
               <h3 className="font-serif text-base font-bold text-[#002720] dark:text-white">No past job analyses saved yet</h3>
               <p className="text-xs text-[#48534E] dark:text-[#9BAAA3] max-w-sm mx-auto">
-                Paste any job description in the "Check a Job Description" tab to calculate your compatibility score and save the report here.
+                Paste any job description in the "Check a Job Description" tab to calculate your match score and save the report here.
               </p>
               <button
                 type="button"
@@ -877,17 +992,31 @@ export default function JobMatcher() {
       )}
 
       {/* TAB 1: Curated Database Job Results */}
-      {activeTab === 'curated' && results.length > 0 && (
+      {activeTab === 'curated' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="font-serif text-base font-bold text-[#002720] dark:text-white">
-              Recommended Jobs ({results.length})
-            </h2>
-            <span className="text-xs text-[#616B66]">Sorted by match score</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-serif text-base font-bold text-[#002720] dark:text-white">
+                Matching Role Benchmarks ({displayedResults.length})
+              </h2>
+              <p className="text-[11px] text-[#616B66]">
+                {usingDatabaseJobs
+                  ? 'Loaded from your Supabase jobs catalog'
+                  : 'Using built-in starter role benchmarks (seed Supabase jobs table to customize)'}
+              </p>
+            </div>
+            <span className="text-xs text-[#616B66]">Sorted by {sortBy === 'match' ? 'match score' : sortBy}</span>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2">
-            {results.map((result) => {
+          {displayedResults.length === 0 ? (
+            <div className="bg-white dark:bg-[#1A221F] rounded-2xl p-10 text-center space-y-2 border border-[#E5E3DC] dark:border-[#2D3934] shadow-xs">
+              <p className="text-xs text-[#48534E] dark:text-[#9BAAA3]">
+                No roles match your current search or filter settings. Try clearing your filters or searching another skill.
+              </p>
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2">
+              {displayedResults.map((result) => {
               const isSaved = savedJobIds.includes(result.job.id);
               return (
                 <div
@@ -1007,7 +1136,8 @@ export default function JobMatcher() {
                 </div>
               );
             })}
-          </div>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -221,7 +221,7 @@ export default function ResetPassword() {
           <div className="mt-8 pt-6 border-t border-outline-variant/20 text-center">
             <p className="font-body-sm text-body-sm text-on-surface-variant flex items-center justify-center gap-1.5">
               <Lock className="w-3.5 h-3.5 text-primary" />
-              End-to-end encrypted enterprise authentication
+              Secure, encrypted password recovery
             </p>
           </div>
         </div>

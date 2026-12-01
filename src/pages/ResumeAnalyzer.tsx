@@ -10,8 +10,7 @@ import {
   Copy,
   Check,
   Target,
-  Clock,
-  ArrowRight
+  Clock
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -61,6 +60,9 @@ export default function ResumeAnalyzer() {
     parsed: ParsedResume;
     missingSkills: string[];
     title: string;
+    targetRole?: string;
+    isAiGenerated?: boolean;
+    aiNotice?: string;
   } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -154,8 +156,16 @@ export default function ResumeAnalyzer() {
         return;
       }
       title = file.name.replace(/\.[^/.]+$/, '');
+      const lowerName = file.name.toLowerCase();
       let parsedFromFile = '';
-      if (token) {
+
+      if (lowerName.endsWith('.txt')) {
+        parsedFromFile = await file.text();
+      } else {
+        if (!token) {
+          setError('Please sign in to upload PDF or DOCX files, or paste your resume text directly.');
+          return;
+        }
         try {
           const formData = new FormData();
           formData.append('file', file);
@@ -164,26 +174,31 @@ export default function ResumeAnalyzer() {
             headers: { Authorization: `Bearer ${token}` },
             body: formData,
           });
-          if (parseRes.ok) {
-            const data = await parseRes.json();
-            parsedFromFile = data.text || '';
+          const data = await parseRes.json().catch(() => ({}));
+          if (!parseRes.ok) {
+            throw new Error(data.error || 'Could not extract text from uploaded file.');
           }
-        } catch {
-          // Fallback to client file read
+          parsedFromFile = data.text || '';
+        } catch (uploadErr: unknown) {
+          setError(
+            uploadErr instanceof Error
+              ? `${uploadErr.message} You can also paste your resume text in the text tab.`
+              : 'Could not extract text from PDF/DOCX file. Please paste your resume text directly.'
+          );
+          return;
         }
       }
-      if (!parsedFromFile) {
-        try {
-          parsedFromFile = await file.text();
-        } catch {
-          parsedFromFile = '';
-        }
+
+      content = parsedFromFile.trim();
+      if (!content) {
+        setError('No readable text could be extracted from this file. Please paste your resume text instead.');
+        return;
       }
-      content = parsedFromFile.trim() || content || `Technical resume for ${title}`;
+      setResumeText(content);
     }
 
-    if (!content) {
-      setError('Please paste your resume text or upload a document to analyze.');
+    if (!content || content.length < 30) {
+      setError('Please enter at least 30 characters of your resume so we can check your skills and experience.');
       return;
     }
 
@@ -199,12 +214,14 @@ export default function ResumeAnalyzer() {
         missingSkillsFromJd = recommendMissingSkills(parsed.skills, jdSkills);
       }
 
-      const atsScore = calculateResumeScore(parsed, targetRole);
+      const ruleScore = calculateResumeScore(parsed, targetRole);
 
-      let finalAtsScore = atsScore;
+      let finalScore = ruleScore;
       let finalMissingSkills = missingSkillsFromJd;
-      let finalStrengths = parsed.strengths;
-      let finalSuggestions = parsed.suggestions;
+      const finalStrengths = [...parsed.strengths];
+      let finalSuggestions = [...parsed.suggestions];
+      let usedAi = false;
+      let aiNotice = 'Scored using our built-in resume rules (skills, metrics, action verbs, education).';
 
       try {
         const aiRes = await fetch('/api/ai-analyze-resume', {
@@ -220,20 +237,30 @@ export default function ResumeAnalyzer() {
           }),
         });
 
-        if (aiRes.ok) {
-          const aiData = await aiRes.json();
-          if (aiData?.atsScore && typeof aiData.atsScore === 'number') {
-            finalAtsScore = Math.round((atsScore + aiData.atsScore) / 2);
-            if (aiData.missingSkills?.length) {
+        const aiData = await aiRes.json().catch(() => ({}));
+        if (aiRes.ok && aiData?.isAiGenerated === true) {
+          const aiScore = typeof aiData.score === 'number' ? aiData.score : aiData.atsScore;
+          if (typeof aiScore === 'number') {
+            finalScore = Math.round((ruleScore + aiScore) / 2);
+            usedAi = true;
+            aiNotice = `Reviewed with AI (${aiData.provider || 'AI model'}) + structured resume checks.`;
+            if (Array.isArray(aiData.missingSkills) && aiData.missingSkills.length) {
               finalMissingSkills = mergeUniqueSkills(finalMissingSkills, aiData.missingSkills);
             }
-            if (aiData.suggestions?.length) {
-              finalSuggestions = [...aiData.suggestions, ...finalSuggestions].slice(0, 5);
+            if (Array.isArray(aiData.strengths) && aiData.strengths.length) {
+              for (const str of aiData.strengths) {
+                if (!finalStrengths.includes(str)) finalStrengths.push(str);
+              }
+            }
+            if (Array.isArray(aiData.suggestions) && aiData.suggestions.length) {
+              finalSuggestions = [...aiData.suggestions, ...finalSuggestions].slice(0, 6);
             }
           }
+        } else if (aiData?.error) {
+          aiNotice = `Rule-based review active (${aiData.error})`;
         }
       } catch {
-        // Fallback to local evaluation
+        aiNotice = 'Rule-based review active (AI server unreachable).';
       }
 
       const record: Omit<ResumeRecord, 'user_id'> = {
@@ -241,7 +268,7 @@ export default function ResumeAnalyzer() {
         title,
         content,
         target_role: targetRole,
-        ats_score: finalAtsScore,
+        ats_score: finalScore,
         missing_skills: finalMissingSkills,
         strengths: finalStrengths,
         suggestions: finalSuggestions,
@@ -252,7 +279,7 @@ export default function ResumeAnalyzer() {
       setAnalyses((prev) => [saved, ...prev.filter((p) => p.id !== saved.id)]);
 
       setActiveAnalysis({
-        score: finalAtsScore,
+        score: finalScore,
         parsed: {
           ...parsed,
           strengths: finalStrengths,
@@ -260,6 +287,9 @@ export default function ResumeAnalyzer() {
         },
         missingSkills: finalMissingSkills,
         title,
+        targetRole,
+        isAiGenerated: usedAi,
+        aiNotice,
       });
 
       const profile = await getUserProfile(user.id);
@@ -270,11 +300,11 @@ export default function ResumeAnalyzer() {
         skills: mergeUniqueSkills(profile?.skills ?? [], parsed.skills),
       });
 
-      await logUserActivity(user.id, 'resume_analyzed', `Checked resume for ${targetRole} (Score: ${finalAtsScore}/100)`);
+      await logUserActivity(user.id, 'resume_analyzed', `Checked resume for ${targetRole} (Score: ${finalScore}/100)`);
 
       setFile(null);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'An error occurred during resume evaluation.');
+      setError(err instanceof Error ? err.message : 'An error occurred while checking your resume.');
     } finally {
       setAnalyzing(false);
     }
@@ -282,10 +312,14 @@ export default function ResumeAnalyzer() {
 
   const handleDelete = async (id: string) => {
     if (!user) return;
-    await deleteResumeRecord(user.id, id);
-    setAnalyses((prev) => prev.filter((a) => a.id !== id));
-    if (activeAnalysis?.title && analyses.length <= 1) {
-      setActiveAnalysis(null);
+    try {
+      await deleteResumeRecord(user.id, id);
+      setAnalyses((prev) => prev.filter((a) => a.id !== id));
+      if (activeAnalysis?.title && analyses.length <= 1) {
+        setActiveAnalysis(null);
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Could not delete resume check.');
     }
   };
 
@@ -502,7 +536,14 @@ export default function ResumeAnalyzer() {
                   <h2 className="font-serif text-xl sm:text-2xl font-bold text-[#002720] dark:text-white mt-0.5">
                     {activeAnalysis.title}
                   </h2>
-                  <p className="text-xs text-[#48534E] dark:text-[#9BAAA3]">Evaluated for {targetRole}</p>
+                  <p className="text-xs text-[#48534E] dark:text-[#9BAAA3]">
+                    Checked for {activeAnalysis.targetRole || targetRole}
+                  </p>
+                  {activeAnalysis.aiNotice && (
+                    <span className="inline-block mt-1.5 text-[11px] px-2 py-0.5 rounded-md bg-[#F7F6F2] dark:bg-[#202925] border border-[#E5E3DC] dark:border-[#2D3934] text-[#48534E] dark:text-[#9BAAA3]">
+                      {activeAnalysis.aiNotice}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-3">
@@ -511,6 +552,12 @@ export default function ResumeAnalyzer() {
                     <span className="text-[9px] font-normal opacity-80">/ 100</span>
                   </div>
                 </div>
+              </div>
+
+              {/* Score Explanation */}
+              <div className="p-3.5 rounded-xl bg-[#F7F6F2] dark:bg-[#202925] border border-[#E5E3DC]/70 text-xs text-[#48534E] dark:text-[#9BAAA3] leading-relaxed">
+                <strong className="text-[#002720] dark:text-white">Why this score?</strong>{' '}
+                Your score combines skills found ({activeAnalysis.parsed.skills.length}), strong action verbs ({activeAnalysis.parsed.experience.length}), measurable numbers/results ({activeAnalysis.parsed.metricsFound.length}), and education details ({activeAnalysis.parsed.education.length > 0 ? 'present' : 'missing'}).
               </div>
 
               {/* Section Summary Badges */}

@@ -1,6 +1,14 @@
 import crypto from 'node:crypto';
 
-const tokenSecret = process.env.EMAIL_TOKEN_SECRET || 'dev-email-token-secret';
+const isProd = Boolean(process.env.VERCEL || process.env.NODE_ENV === 'production');
+const tokenSecret = process.env.EMAIL_TOKEN_SECRET || (isProd ? '' : 'dev-email-token-secret');
+
+function ensureTokenSecret() {
+    if (!tokenSecret) {
+        throw new Error('EMAIL_TOKEN_SECRET must be configured in production.');
+    }
+    return tokenSecret;
+}
 
 function base64UrlEncode(input) {
     return Buffer.from(input).toString('base64url');
@@ -11,7 +19,7 @@ function base64UrlDecode(input) {
 }
 
 function sign(payload) {
-    return crypto.createHmac('sha256', tokenSecret).update(payload).digest('base64url');
+    return crypto.createHmac('sha256', ensureTokenSecret()).update(payload).digest('base64url');
 }
 
 export function createOtpCode() {
@@ -19,7 +27,7 @@ export function createOtpCode() {
 }
 
 export function hashOtp(email, code) {
-    return crypto.createHmac('sha256', tokenSecret).update(`${email.toLowerCase()}:${code}`).digest('hex');
+    return crypto.createHmac('sha256', ensureTokenSecret()).update(`${email.toLowerCase()}:${code}`).digest('hex');
 }
 
 export function createSignedToken(payload, ttlMinutes) {
@@ -30,6 +38,10 @@ export function createSignedToken(payload, ttlMinutes) {
 }
 
 export function verifySignedToken(token) {
+    if (typeof token !== 'string' || !token.includes('.')) {
+        throw new Error('Invalid token');
+    }
+
     const [encodedPayload, signature] = token.split('.');
 
     if (!encodedPayload || !signature) {

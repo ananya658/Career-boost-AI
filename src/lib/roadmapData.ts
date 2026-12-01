@@ -14,6 +14,8 @@ export interface RoadmapStep {
   level: 'beginner' | 'intermediate' | 'advanced';
   phase: string;
   completed: boolean;
+  alreadyKnown?: boolean;
+  priority?: 'high' | 'recommended' | 'optional';
   relatedSkill?: string;
   projectIdea?: string;
   estimatedHours?: number;
@@ -350,26 +352,52 @@ export const roadmaps: Record<string, RoleRoadmap> = {
   },
 };
 
+export interface RoadmapOptions {
+  skillLevel?: 'beginner' | 'intermediate' | 'advanced';
+  careerGoal?: string;
+}
+
 export function generateRoadmap(
   targetRole: string,
   userSkills: string[],
-  completedSkills: string[] = []
+  completedSkills: string[] = [],
+  options: RoadmapOptions = {}
 ): { steps: RoadmapStep[]; matchPercentage: number; missingSkills: string[] } {
   const roleRoadmap = roadmaps[targetRole] || roadmaps['Full Stack Developer'];
+  const skillLevel = options.skillLevel || 'intermediate';
 
   const normalizedUserSkills = new Set(userSkills.map((skill) => normalizeSkill(skill)));
   const matched = roleRoadmap.required_skills.filter((skill) => normalizedUserSkills.has(normalizeSkill(skill)));
   const matchPercentage = Math.round((matched.length / roleRoadmap.required_skills.length) * 100);
 
   const missingSkills = findMissingSkills(userSkills, roleRoadmap.required_skills);
+  const missingSet = new Set(missingSkills.map((skill) => normalizeSkill(skill)));
   const completedSet = new Set(completedSkills.map((skill) => normalizeSkill(skill)));
 
   const steps: RoadmapStep[] = [];
   let stepCounter = 1;
 
   for (const phase of roleRoadmap.phases) {
-    for (const item of phase.items) {
-      const isCompleted = completedSet.has(normalizeSkill(item.relatedSkill));
+    // Personalize phases based on selected experience level
+    if (skillLevel === 'advanced' && phase.level === 'beginner') {
+      // Skip beginner phase only if user already knows at least one skill in it
+      const knowsBeginner = phase.items.some((i) => normalizedUserSkills.has(normalizeSkill(i.relatedSkill)));
+      if (knowsBeginner) continue;
+    }
+
+    // Order missing skills before already-known skills within each phase
+    const sortedItems = [...phase.items].sort((a, b) => {
+      const aMissing = missingSet.has(normalizeSkill(a.relatedSkill)) ? 0 : 1;
+      const bMissing = missingSet.has(normalizeSkill(b.relatedSkill)) ? 0 : 1;
+      return aMissing - bMissing;
+    });
+
+    for (const item of sortedItems) {
+      const normalizedRel = normalizeSkill(item.relatedSkill);
+      const alreadyKnown = normalizedUserSkills.has(normalizedRel);
+      const isCompleted = completedSet.has(normalizedRel);
+      const isMissing = missingSet.has(normalizedRel);
+
       steps.push({
         id: `step-${stepCounter++}`,
         title: item.title,
@@ -377,6 +405,8 @@ export function generateRoadmap(
         level: phase.level,
         phase: phase.phase,
         completed: isCompleted,
+        alreadyKnown,
+        priority: isMissing ? 'high' : alreadyKnown ? 'optional' : 'recommended',
         relatedSkill: item.relatedSkill,
         projectIdea: item.projectIdea,
         resources: item.resources,

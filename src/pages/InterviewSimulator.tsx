@@ -10,13 +10,10 @@ import {
   Sparkles,
   ChevronRight,
   BookOpen,
-  Check,
   ChevronDown,
   ChevronUp,
   AlertCircle,
-  CheckCircle2,
-  HelpCircle,
-  FileText
+  CheckCircle2
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { getQuestionsForRole, shuffleArray, type InterviewSession } from '../lib/questionsData';
@@ -80,6 +77,7 @@ export default function InterviewSimulator() {
   const [pastInterviews, setPastInterviews] = useState<InterviewRecord[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [expandedInterviewId, setExpandedInterviewId] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const roles = [
     'Full Stack Developer',
@@ -138,10 +136,27 @@ export default function InterviewSimulator() {
   }, [isTimerRunning, timeLeft]);
 
   const startInterview = () => {
+    setSaveError(null);
     let availableQuestions = getQuestionsForRole(role, difficulty);
 
-    if (category !== 'All-Around') {
-      const filtered = availableQuestions.filter((q) => q.category === category);
+    if (category === 'Behavioral') {
+      const filtered = availableQuestions.filter((q) => q.category === 'Behavioral');
+      if (filtered.length > 0) availableQuestions = filtered;
+    } else if (category === 'Architecture') {
+      const archCats = new Set([
+        'Architecture',
+        'System Design',
+        'Distributed Systems',
+        'Infrastructure',
+        'Reliability',
+        'Scalability',
+        'Frontend Architecture',
+      ]);
+      const filtered = availableQuestions.filter((q) => archCats.has(q.category));
+      if (filtered.length > 0) availableQuestions = filtered;
+    } else if (category === 'Technical') {
+      const nonTech = new Set(['Behavioral', 'Collaboration', 'Team Productivity', 'Workflow']);
+      const filtered = availableQuestions.filter((q) => !nonTech.has(q.category));
       if (filtered.length > 0) availableQuestions = filtered;
     }
 
@@ -177,7 +192,11 @@ export default function InterviewSimulator() {
     setEvaluating(true);
     const currentQuestion = session.questions[session.currentQuestionIndex];
 
-    let evaluation: ExtendedEvaluationResult = evaluateAnswer(currentAnswer, currentQuestion);
+    let evaluation: ExtendedEvaluationResult = {
+      ...evaluateAnswer(currentAnswer, currentQuestion),
+      isAiGenerated: false,
+      provider: 'rule-based-checker',
+    };
 
     try {
       const res = await fetch('/api/ai-evaluate-interview', {
@@ -194,24 +213,23 @@ export default function InterviewSimulator() {
         }),
       });
 
-      if (res.ok) {
-        const aiData = (await res.json()) as ExtendedEvaluationResult;
-        if (aiData && typeof aiData.score === 'number') {
-          evaluation = {
-            score: aiData.score,
-            feedback: aiData.feedback || evaluation.feedback,
-            suggestions: aiData.suggestions?.length ? aiData.suggestions : evaluation.suggestions,
-            confidence: aiData.confidence || evaluation.confidence,
-            strengths: aiData.strengths?.length ? aiData.strengths : evaluation.strengths,
-            weaknesses: aiData.weaknesses?.length ? aiData.weaknesses : evaluation.weaknesses,
-            isAiGenerated: aiData.isAiGenerated,
-            provider: aiData.provider,
-            fallbackReason: aiData.fallbackReason,
-          };
-        }
+      const aiData = (await res.json().catch(() => ({}))) as ExtendedEvaluationResult & { error?: string };
+      if (res.ok && aiData?.isAiGenerated === true && typeof aiData.score === 'number') {
+        evaluation = {
+          score: aiData.score,
+          feedback: aiData.feedback || evaluation.feedback,
+          suggestions: aiData.suggestions?.length ? aiData.suggestions : evaluation.suggestions,
+          confidence: aiData.confidence || evaluation.confidence,
+          strengths: aiData.strengths?.length ? aiData.strengths : evaluation.strengths,
+          weaknesses: aiData.weaknesses?.length ? aiData.weaknesses : evaluation.weaknesses,
+          isAiGenerated: true,
+          provider: aiData.provider,
+        };
+      } else if (aiData?.error) {
+        evaluation.fallbackReason = aiData.error;
       }
     } catch {
-      // Local fallback
+      evaluation.fallbackReason = 'AI server unreachable; evaluated with built-in answer checker.';
     }
 
     const updatedSession: InterviewSession = {
@@ -248,33 +266,41 @@ export default function InterviewSimulator() {
       setPhase('completed');
 
       if (user) {
-        const fullSummary = generateInterviewSummary({
-          role: session.role,
-          difficulty: session.difficulty,
-          questions: session.questions,
-          scores: session.scores,
-          feedbacks: session.feedbacks,
-        });
+        try {
+          const fullSummary = generateInterviewSummary({
+            role: session.role,
+            difficulty: session.difficulty,
+            questions: session.questions,
+            scores: session.scores,
+            feedbacks: session.feedbacks,
+          });
 
-        const record = await saveInterviewRecord(user.id, {
-          id: session.id,
-          role: session.role,
-          difficulty: session.difficulty,
-          category,
-          score: averageScore,
-          questions: session.questions,
-          answers: session.answers,
-          feedbacks: session.feedbacks,
-          suggestions: session.suggestions,
-          summary: fullSummary,
-        });
+          const record = await saveInterviewRecord(user.id, {
+            id: session.id,
+            role: session.role,
+            difficulty: session.difficulty,
+            category,
+            score: averageScore,
+            questions: session.questions,
+            answers: session.answers,
+            feedbacks: session.feedbacks,
+            suggestions: session.suggestions,
+            summary: fullSummary,
+          });
 
-        setPastInterviews((prev) => [record, ...prev.filter((p) => p.id !== record.id)]);
-        await logUserActivity(
-          user.id,
-          'interview_completed',
-          `Finished ${session.role} mock interview with ${averageScore}% score`
-        );
+          setPastInterviews((prev) => [record, ...prev.filter((p) => p.id !== record.id)]);
+          await logUserActivity(
+            user.id,
+            'interview_completed',
+            `Finished ${session.role} interview practice (${averageScore}/100)`
+          );
+        } catch (err: unknown) {
+          setSaveError(
+            err instanceof Error
+              ? err.message
+              : 'Session completed, but saving to your account failed.'
+          );
+        }
       }
       return;
     }
@@ -589,6 +615,11 @@ export default function InterviewSimulator() {
                   <h3 className="font-serif text-lg font-bold text-[#002720] dark:text-white">
                     Feedback &amp; Coaching
                   </h3>
+                  <span className="inline-block mt-1 text-[11px] px-2 py-0.5 rounded-md bg-[#F7F6F2] dark:bg-[#202925] border border-[#E5E3DC] dark:border-[#2D3934] text-[#48534E] dark:text-[#9BAAA3]">
+                    {currentEvaluation.isAiGenerated
+                      ? `AI Interview Coach (${currentEvaluation.provider})`
+                      : currentEvaluation.fallbackReason || 'Rule-based answer evaluation'}
+                  </span>
                 </div>
                 <div className="w-14 h-14 rounded-2xl bg-[#002720] text-white flex flex-col items-center justify-center font-bold shadow-xs">
                   <span className="text-xl leading-none">{currentEvaluation.score}</span>
@@ -643,6 +674,12 @@ export default function InterviewSimulator() {
       {/* PHASE 3: COMPLETED RESULTS */}
       {phase === 'completed' && session && (
         <div className="bg-white dark:bg-[#1A221F] rounded-2xl p-6 sm:p-8 border border-[#E5E3DC] dark:border-[#2D3934] space-y-7 shadow-xs">
+          {saveError && (
+            <div className="p-3.5 rounded-xl bg-[#FFDAD6]/60 text-[#BA1A1A] border border-[#FFDAD6] text-xs font-medium flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{saveError}</span>
+            </div>
+          )}
           <div className="text-center max-w-md mx-auto space-y-3">
             <div className="w-16 h-16 rounded-2xl bg-[#002720] text-white flex items-center justify-center mx-auto text-2xl font-bold shadow-xs">
               <Award className="w-8 h-8 text-white" />
@@ -710,7 +747,12 @@ export default function InterviewSimulator() {
             </h2>
           </div>
 
-          {pastInterviews.length === 0 ? (
+          {loadingHistory ? (
+            <div className="bg-white dark:bg-[#1A221F] rounded-2xl p-12 text-center border border-[#E5E3DC] dark:border-[#2D3934] shadow-xs">
+              <Clock className="w-8 h-8 animate-spin text-[#002720] mx-auto mb-2" />
+              <p className="text-xs text-[#616B66]">Loading your past interview sessions...</p>
+            </div>
+          ) : pastInterviews.length === 0 ? (
             <div className="bg-white dark:bg-[#1A221F] rounded-2xl p-12 text-center space-y-3 border border-[#E5E3DC] dark:border-[#2D3934] shadow-xs">
               <History className="w-10 h-10 text-[#616B66] mx-auto" />
               <h3 className="font-serif text-base font-bold text-[#002720] dark:text-white">No past interview sessions</h3>
@@ -757,16 +799,30 @@ export default function InterviewSimulator() {
 
                     {isExpanded && (
                       <div className="pt-3 border-t border-[#E5E3DC]/70 dark:border-[#2D3934] space-y-3 text-xs">
-                        {item.questions?.map((q: any, qIdx: number) => (
-                          <div key={qIdx} className="p-3 bg-[#F7F6F2] dark:bg-[#202925] rounded-xl space-y-1">
-                            <div className="font-semibold text-[#002720] dark:text-white">
-                              Q{qIdx + 1}: {typeof q === 'string' ? q : q?.text || `Question ${qIdx + 1}`}
+                        {item.questions?.map((q: unknown, qIdx: number) => {
+                          const questionText =
+                            typeof q === 'string'
+                              ? q
+                              : typeof q === 'object' && q !== null && 'text' in q
+                              ? String((q as { text?: unknown }).text || `Question ${qIdx + 1}`)
+                              : `Question ${qIdx + 1}`;
+                          const userAnswer = item.answers?.[qIdx];
+                          return (
+                            <div key={qIdx} className="p-3 bg-[#F7F6F2] dark:bg-[#202925] rounded-xl space-y-1.5">
+                              <div className="font-semibold text-[#002720] dark:text-white">
+                                Q{qIdx + 1}: {questionText}
+                              </div>
+                              {Boolean(userAnswer) && (
+                                <p className="text-[#48534E] dark:text-[#9BAAA3]">
+                                  <strong>Your answer:</strong> {String(userAnswer)}
+                                </p>
+                              )}
+                              <p className="text-[#48534E] dark:text-[#9BAAA3]">
+                                <strong>Feedback:</strong> {String(item.feedbacks?.[qIdx] || 'No feedback recorded.')}
+                              </p>
                             </div>
-                            <p className="text-[#48534E] dark:text-[#9BAAA3]">
-                              <strong>Feedback:</strong> {String(item.feedbacks?.[qIdx] || 'No feedback recorded.')}
-                            </p>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     )}
                   </div>
