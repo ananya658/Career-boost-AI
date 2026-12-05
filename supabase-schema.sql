@@ -221,22 +221,22 @@ BEGIN
 END $$;
 
 CREATE POLICY "Users can view own profile" ON profiles FOR SELECT USING (auth.uid() = user_id);
-CREATE POLICY "Users can update own profile" ON profiles FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can update own profile" ON profiles FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can insert own profile" ON profiles FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can delete own profile" ON profiles FOR DELETE USING (auth.uid() = user_id);
 
 CREATE POLICY "Users can view own stats" ON user_stats FOR SELECT USING (auth.uid() = user_id);
-CREATE POLICY "Users can update own stats" ON user_stats FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can update own stats" ON user_stats FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can insert own stats" ON user_stats FOR INSERT WITH CHECK (auth.uid() = user_id);
 
 CREATE POLICY "Users can view own resumes" ON resumes FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can insert own resumes" ON resumes FOR INSERT WITH CHECK (auth.uid() = user_id);
-CREATE POLICY "Users can update own resumes" ON resumes FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can update own resumes" ON resumes FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can delete own resumes" ON resumes FOR DELETE USING (auth.uid() = user_id);
 
 CREATE POLICY "Users can view own interviews" ON interviews FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can insert own interviews" ON interviews FOR INSERT WITH CHECK (auth.uid() = user_id);
-CREATE POLICY "Users can update own interviews" ON interviews FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can update own interviews" ON interviews FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can delete own interviews" ON interviews FOR DELETE USING (auth.uid() = user_id);
 
 CREATE POLICY "Anyone can view jobs" ON jobs FOR SELECT USING (true);
@@ -247,25 +247,69 @@ CREATE POLICY "Users can delete own saved jobs" ON saved_jobs FOR DELETE USING (
 
 CREATE POLICY "Users can view own job matches" ON job_matches FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can insert own job matches" ON job_matches FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users can update own job matches" ON job_matches FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can delete own job matches" ON job_matches FOR DELETE USING (auth.uid() = user_id);
 
 CREATE POLICY "Users can view own roadmaps" ON roadmaps FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can insert own roadmaps" ON roadmaps FOR INSERT WITH CHECK (auth.uid() = user_id);
-CREATE POLICY "Users can update own roadmaps" ON roadmaps FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can update own roadmaps" ON roadmaps FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can delete own roadmaps" ON roadmaps FOR DELETE USING (auth.uid() = user_id);
 
 CREATE POLICY "Users can view own portfolio" ON portfolios FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can insert own portfolio" ON portfolios FOR INSERT WITH CHECK (auth.uid() = user_id);
-CREATE POLICY "Users can update own portfolio" ON portfolios FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can update own portfolio" ON portfolios FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can delete own portfolio" ON portfolios FOR DELETE USING (auth.uid() = user_id);
 CREATE POLICY "Public can view published portfolios" ON portfolios FOR SELECT USING (published = true);
 
 CREATE POLICY "Users can view own progress" ON progress FOR SELECT USING (auth.uid() = user_id);
-CREATE POLICY "Users can update own progress" ON progress FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can update own progress" ON progress FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Users can insert own progress" ON progress FOR INSERT WITH CHECK (auth.uid() = user_id);
 
 CREATE POLICY "Users can view own activities" ON user_activities FOR SELECT USING (auth.uid() = user_id);
 CREATE POLICY "Users can insert own activities" ON user_activities FOR INSERT WITH CHECK (auth.uid() = user_id);
+
+-- ==============================================================================
+-- Private Storage Bucket for Resumes (User-Scoped Permissions)
+-- ==============================================================================
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'resumes',
+  'resumes',
+  false,
+  5242880,
+  ARRAY['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain']
+)
+ON CONFLICT (id) DO NOTHING;
+
+DO $$
+BEGIN
+  DROP POLICY IF EXISTS "Users can upload own resumes files" ON storage.objects;
+  CREATE POLICY "Users can upload own resumes files"
+    ON storage.objects FOR INSERT
+    TO authenticated
+    WITH CHECK (
+      bucket_id = 'resumes'
+      AND (storage.foldername(name))[1] = auth.uid()::text
+    );
+
+  DROP POLICY IF EXISTS "Users can view own resumes files" ON storage.objects;
+  CREATE POLICY "Users can view own resumes files"
+    ON storage.objects FOR SELECT
+    TO authenticated
+    USING (
+      bucket_id = 'resumes'
+      AND (storage.foldername(name))[1] = auth.uid()::text
+    );
+
+  DROP POLICY IF EXISTS "Users can delete own resumes files" ON storage.objects;
+  CREATE POLICY "Users can delete own resumes files"
+    ON storage.objects FOR DELETE
+    TO authenticated
+    USING (
+      bucket_id = 'resumes'
+      AND (storage.foldername(name))[1] = auth.uid()::text
+    );
+END $$;
 
 -- ==============================================================================
 -- Stored Procedures & User Bootstrap Trigger
@@ -273,8 +317,16 @@ CREATE POLICY "Users can insert own activities" ON user_activities FOR INSERT WI
 CREATE OR REPLACE FUNCTION increment_xp(user_id UUID, amount INT)
 RETURNS VOID AS $$
 BEGIN
+  IF auth.uid() IS NULL OR auth.uid() IS DISTINCT FROM increment_xp.user_id THEN
+    RAISE EXCEPTION 'Unauthorized XP modification';
+  END IF;
+
+  IF amount < 1 OR amount > 500 THEN
+    RAISE EXCEPTION 'XP increment out of allowed range';
+  END IF;
+
   INSERT INTO user_stats (user_id, xp, level)
-  VALUES (user_id, amount, 1)
+  VALUES (increment_xp.user_id, amount, FLOOR(amount / 100) + 1)
   ON CONFLICT (user_id)
   DO UPDATE SET xp = user_stats.xp + amount,
                 level = FLOOR((user_stats.xp + amount) / 100) + 1,

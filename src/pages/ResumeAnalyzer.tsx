@@ -40,6 +40,23 @@ const TARGET_ROLES = [
   'Data Analyst',
 ];
 
+function buildAnalysisFromRecord(record: ResumeRecord) {
+  const role = record.target_role || 'Full Stack Developer';
+  const parsed = parseResume(record.content, role);
+  return {
+    score: record.ats_score,
+    parsed: {
+      ...parsed,
+      strengths: record.strengths?.length ? record.strengths : parsed.strengths,
+      suggestions: record.suggestions?.length ? record.suggestions : parsed.suggestions,
+    },
+    missingSkills: record.missing_skills || [],
+    title: record.title,
+    targetRole: role,
+    aiNotice: 'Loaded from your saved resume history.',
+  };
+}
+
 export default function ResumeAnalyzer() {
   const { user, token } = useAuth();
 
@@ -90,14 +107,7 @@ export default function ResumeAnalyzer() {
           setAnalyses(saved);
 
           if (saved.length > 0) {
-            const first = saved[0];
-            const parsed = parseResume(first.content, first.target_role || 'Full Stack Developer');
-            setActiveAnalysis({
-              score: first.ats_score,
-              parsed,
-              missingSkills: first.missing_skills || [],
-              title: first.title,
-            });
+            setActiveAnalysis(buildAnalysisFromRecord(saved[0]));
           }
         }
       } catch (err) {
@@ -220,6 +230,7 @@ export default function ResumeAnalyzer() {
       let finalMissingSkills = missingSkillsFromJd;
       const finalStrengths = [...parsed.strengths];
       let finalSuggestions = [...parsed.suggestions];
+      let finalBullets = [...parsed.improvedBullets];
       let usedAi = false;
       let aiNotice = 'Scored using our built-in resume rules (skills, metrics, action verbs, education).';
 
@@ -255,6 +266,9 @@ export default function ResumeAnalyzer() {
             if (Array.isArray(aiData.suggestions) && aiData.suggestions.length) {
               finalSuggestions = [...aiData.suggestions, ...finalSuggestions].slice(0, 6);
             }
+            if (Array.isArray(aiData.improvedBullets) && aiData.improvedBullets.length) {
+              finalBullets = aiData.improvedBullets.map(String).slice(0, 5);
+            }
           }
         } else if (aiData?.error) {
           aiNotice = `Rule-based review active (${aiData.error})`;
@@ -284,6 +298,7 @@ export default function ResumeAnalyzer() {
           ...parsed,
           strengths: finalStrengths,
           suggestions: finalSuggestions,
+          improvedBullets: finalBullets,
         },
         missingSkills: finalMissingSkills,
         title,
@@ -482,15 +497,7 @@ export default function ResumeAnalyzer() {
                 {analyses.map((a) => (
                   <div
                     key={a.id}
-                    onClick={() => {
-                      const parsed = parseResume(a.content, a.target_role || 'Full Stack Developer');
-                      setActiveAnalysis({
-                        score: a.ats_score,
-                        parsed,
-                        missingSkills: a.missing_skills || [],
-                        title: a.title,
-                      });
-                    }}
+                    onClick={() => setActiveAnalysis(buildAnalysisFromRecord(a))}
                     className="p-3 rounded-xl bg-[#F7F6F2] dark:bg-[#202925] hover:bg-[#E5E3DC]/40 border border-[#E5E3DC]/60 cursor-pointer transition-colors flex items-center justify-between gap-3 text-xs"
                   >
                     <div className="min-w-0">

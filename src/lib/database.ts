@@ -338,8 +338,9 @@ export const getUserStats = async (userId: string): Promise<UserStats> => {
 };
 
 export const awardXp = async (userId: string, amount: number): Promise<UserStats> => {
+  const safeAmount = Math.max(1, Math.min(500, Math.round(amount)));
   const current = await getUserStats(userId);
-  const newXp = (current.xp || 0) + amount;
+  const newXp = (current.xp || 0) + safeAmount;
   const newLevel = Math.floor(newXp / 100) + 1;
   const updated: UserStats = {
     user_id: userId,
@@ -353,6 +354,15 @@ export const awardXp = async (userId: string, amount: number): Promise<UserStats
   if (isDemoAccount(userId)) {
     setLocalItem(`stats_${userId}`, updated);
     return updated;
+  }
+
+  const { error: rpcError } = await supabase.rpc('increment_xp', {
+    user_id: userId,
+    amount: safeAmount,
+  });
+
+  if (!rpcError) {
+    return await getUserStats(userId);
   }
 
   const { data, error } = await supabase

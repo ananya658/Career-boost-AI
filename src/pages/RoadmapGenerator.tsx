@@ -39,11 +39,12 @@ interface GeneratedRoadmap {
 }
 
 export default function RoadmapGenerator() {
-  const { user } = useAuth();
+  const { user, token } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [roadmapNotice, setRoadmapNotice] = useState<string | null>(null);
 
   const [targetRole, setTargetRole] = useState('Full Stack Developer');
   const [skillLevel, setSkillLevel] = useState<'beginner' | 'intermediate' | 'advanced'>('intermediate');
@@ -81,9 +82,7 @@ export default function RoadmapGenerator() {
         ]);
 
         if (isMounted) {
-          const loadedSkills = profile?.skills?.length
-            ? profile.skills
-            : ['React', 'TypeScript', 'JavaScript'];
+          const loadedSkills = profile?.skills || [];
           const completed = progress?.completed_skills ?? [];
 
           setUserSkills(loadedSkills);
@@ -104,32 +103,7 @@ export default function RoadmapGenerator() {
               createdAt: latest.created_at || new Date().toISOString(),
             });
           } else {
-            const initialRole = roleRef.current;
-            const initialLevel = levelRef.current;
-            const generated = generateRoadmap(initialRole, loadedSkills, completed);
-            const initialId = crypto.randomUUID();
-            const newRoadmap: GeneratedRoadmap = {
-              id: initialId,
-              goal: initialRole,
-              level: initialLevel,
-              matchPercentage: generated.matchPercentage,
-              missingSkills: generated.missingSkills,
-              steps: generated.steps,
-              createdAt: new Date().toISOString(),
-            };
-            setActiveRoadmap(newRoadmap);
-
-            void saveRoadmapRecord(user.id, {
-              id: initialId,
-              goal: initialRole,
-              skill_level: initialLevel,
-              current_skills: loadedSkills,
-              match_percentage: generated.matchPercentage,
-              missing_skills: generated.missingSkills,
-              steps: generated.steps,
-            }).then((saved) => {
-              if (isMounted) setAllSavedRoadmaps([saved]);
-            });
+            setActiveRoadmap(null);
           }
         }
       } catch (loadError) {
@@ -176,10 +150,45 @@ export default function RoadmapGenerator() {
     setError(null);
 
     try {
-      const roadmap = generateRoadmap(targetRole, userSkills, completedSkills, {
+      const fallbackRoadmap = generateRoadmap(targetRole, userSkills, completedSkills, {
         skillLevel,
         careerGoal,
       });
+
+      let matchPercentage = fallbackRoadmap.matchPercentage;
+      let missingSkills = fallbackRoadmap.missingSkills;
+      let steps = fallbackRoadmap.steps;
+      let notice = 'Built from curated role milestones and official documentation.';
+
+      try {
+        const res = await fetch('/api/ai-generate-roadmap', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            targetRole,
+            skillLevel,
+            careerGoal,
+            currentSkills: userSkills,
+          }),
+        });
+        const aiData = await res.json().catch(() => ({}));
+        if (res.ok && aiData?.isAiGenerated === true && Array.isArray(aiData.steps) && aiData.steps.length > 0) {
+          matchPercentage = typeof aiData.matchPercentage === 'number' ? aiData.matchPercentage : matchPercentage;
+          missingSkills = Array.isArray(aiData.missingSkills) ? aiData.missingSkills : missingSkills;
+          steps = aiData.steps as RoadmapStep[];
+          notice = `Generated dynamically with AI (${aiData.provider || 'AI model'}).`;
+        } else if (aiData?.error) {
+          notice = `Curated curriculum active (${aiData.error})`;
+        }
+      } catch {
+        notice = 'Curated curriculum active (AI server unreachable).';
+      }
+
+      setRoadmapNotice(notice);
+
       const newId = crypto.randomUUID();
       const formattedGoal =
         careerGoal.trim() && careerGoal.trim() !== targetRole
@@ -190,9 +199,9 @@ export default function RoadmapGenerator() {
         id: newId,
         goal: formattedGoal,
         level: skillLevel,
-        matchPercentage: roadmap.matchPercentage,
-        missingSkills: roadmap.missingSkills,
-        steps: roadmap.steps,
+        matchPercentage,
+        missingSkills,
+        steps,
         createdAt: new Date().toISOString(),
       };
 
@@ -201,9 +210,9 @@ export default function RoadmapGenerator() {
         goal: formattedGoal,
         skill_level: skillLevel,
         current_skills: userSkills,
-        match_percentage: roadmap.matchPercentage,
-        missing_skills: roadmap.missingSkills,
-        steps: roadmap.steps,
+        match_percentage: matchPercentage,
+        missing_skills: missingSkills,
+        steps,
       });
 
       setActiveRoadmap(newRoadmap);
@@ -592,6 +601,11 @@ export default function RoadmapGenerator() {
                     <p className="text-xs text-[#48534E] dark:text-[#9BAAA3]">
                       Milestones Completed: {completedCount} of {activeRoadmap.steps.length} ({progressPercent}%)
                     </p>
+                    {roadmapNotice && (
+                      <span className="inline-block mt-1.5 text-[11px] px-2 py-0.5 rounded-md bg-[#F7F6F2] dark:bg-[#202925] border border-[#E5E3DC] dark:border-[#2D3934] text-[#48534E] dark:text-[#9BAAA3]">
+                        {roadmapNotice}
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2">

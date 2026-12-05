@@ -8,7 +8,19 @@ import { buildSignupVerificationEmail, buildPasswordResetEmail } from '../server
 import { getAiConfig, callAiCompletion, parseModelJson } from '../server/api/_ai.js';
 
 const IS_PRODUCTION = Boolean(process.env.VERCEL || process.env.NODE_ENV === 'production');
+const MAX_JSON_BODY_BYTES = 2 * 1024 * 1024;
 const rateLimitStore = new Map();
+
+function pickFields(source, allowedKeys) {
+    const clean = {};
+    if (!source || typeof source !== 'object') return clean;
+    for (const key of allowedKeys) {
+        if (source[key] !== undefined) {
+            clean[key] = source[key];
+        }
+    }
+    return clean;
+}
 
 function getClientIp(req) {
     const forwarded = req.headers['x-forwarded-for'];
@@ -23,7 +35,16 @@ function checkRateLimit(req, res, routeName) {
     const ip = getClientIp(req);
 
     const isAuthRoute = ['signup-request', 'signup-verify', 'password-reset-request', 'password-reset-complete', 'send-mail'].includes(routeName);
-    const isAiOrUpload = ['ai-evaluate-interview', 'ai-analyze-resume', 'analyze-resume', 'parse-resume', 'parse-resume-file'].includes(routeName);
+    const isAiOrUpload = [
+        'ai-evaluate-interview',
+        'ai-analyze-resume',
+        'analyze-resume',
+        'ai-match-job',
+        'ai-generate-questions',
+        'ai-generate-roadmap',
+        'parse-resume',
+        'parse-resume-file',
+    ].includes(routeName);
 
     const windowMs = isAuthRoute ? 15 * 60 * 1000 : 60 * 1000;
     const maxRequests = isAuthRoute ? 15 : isAiOrUpload ? 25 : 100;
@@ -53,10 +74,8 @@ function checkRateLimit(req, res, routeName) {
     return true;
 }
 
-function setCorsHeaders(res) {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Mail-API-Key');
+function setCorsHeaders(req, res) {
+    applyCors(res, req);
 }
 
 function getRouteName(req) {
@@ -66,8 +85,14 @@ function getRouteName(req) {
 
 async function readRawBody(req) {
     const chunks = [];
+    let totalBytes = 0;
     for await (const chunk of req) {
-        chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+        const buf = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+        totalBytes += buf.length;
+        if (totalBytes > MAX_JSON_BODY_BYTES) {
+            throw new Error('Request payload too large');
+        }
+        chunks.push(buf);
     }
     return Buffer.concat(chunks);
 }
@@ -94,7 +119,11 @@ async function parseRequestBody(req) {
     }
 
     if (contentType.includes('application/json')) {
-        req.body = JSON.parse(rawBody.toString('utf8'));
+        try {
+            req.body = JSON.parse(rawBody.toString('utf8'));
+        } catch {
+            throw new Error('Invalid JSON payload');
+        }
     } else if (contentType.includes('application/x-www-form-urlencoded')) {
         req.body = Object.fromEntries(new URLSearchParams(rawBody.toString('utf8')));
     } else {
@@ -162,7 +191,17 @@ async function parseResumeHandler(req, res) {
         const originalFilename = String(file.originalFilename || 'resume').toLowerCase();
         const safeFilename = originalFilename.replace(/[^a-z0-9._-]/g, '_');
 
-        // Store uploaded file in user's private storage folder when Supabase admin is configured (real users only)
+        const isPdf = originalFilename.endsWith('.pdf') || file.mimetype === 'application/pdf';
+        const isDocx =
+            originalFilename.endsWith('.docx') ||
+            file.mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+        const isTxt = originalFilename.endsWith('.txt') || file.mimetype === 'text/plain';
+
+        if (!isPdf && !isDocx && !isTxt) {
+            return res.status(400).json({ error: 'Unsupported file type. Please upload PDF, DOCX, or TXT.' });
+        }
+
+        // Store validated file in user's private storage folder when Supabase admin is configured (real users only)
         if (isServerSupabaseConfigured && !user.isDemo) {
             try {
                 const storagePath = `${user.id}/${Date.now()}_${safeFilename}`;
@@ -175,7 +214,7 @@ async function parseResumeHandler(req, res) {
             }
         }
 
-        if (originalFilename.endsWith('.pdf') || file.mimetype === 'application/pdf') {
+        if (isPdf) {
             const { PDFParse } = await import('pdf-parse');
             const parser = new PDFParse({ data: fileBuffer });
             try {
@@ -186,27 +225,20 @@ async function parseResumeHandler(req, res) {
             }
         }
 
-        if (
-            originalFilename.endsWith('.docx') ||
-            file.mimetype === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-        ) {
+        if (isDocx) {
             const mammoth = await import('mammoth');
             const result = await mammoth.extractRawText({ buffer: fileBuffer });
             return res.status(200).json({ text: result?.value || '' });
         }
 
-        if (originalFilename.endsWith('.txt') || file.mimetype === 'text/plain') {
-            return res.status(200).json({ text: fileBuffer.toString('utf8') });
-        }
-
-        return res.status(400).json({ error: 'Unsupported file type. Please upload PDF, DOCX, or TXT.' });
+        return res.status(200).json({ text: fileBuffer.toString('utf8') });
     } finally {
         await fs.promises.unlink(file.filepath).catch(() => {});
     }
 }
 
 async function signupRequest(req, res) {
-    applyCors(res);
+    applyCors(res, req);
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
     const { email } = await readJsonBody(req);
     if (!email) return res.status(400).json({ error: 'Email is required' });
@@ -258,7 +290,7 @@ async function signupRequest(req, res) {
 }
 
 async function signupVerify(req, res) {
-    applyCors(res);
+    applyCors(res, req);
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
     const { verificationToken, code, password } = await readJsonBody(req);
@@ -298,7 +330,7 @@ async function signupVerify(req, res) {
 }
 
 async function passwordResetRequest(req, res) {
-    applyCors(res);
+    applyCors(res, req);
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
     if (!isServerSupabaseConfigured) {
@@ -345,7 +377,7 @@ async function passwordResetRequest(req, res) {
 }
 
 async function passwordResetComplete(req, res) {
-    applyCors(res);
+    applyCors(res, req);
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
     if (!isServerSupabaseConfigured) {
@@ -369,7 +401,7 @@ async function passwordResetComplete(req, res) {
 }
 
 async function sendMailRoute(req, res) {
-    applyCors(res);
+    applyCors(res, req);
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
     const mailApiKey = process.env.MAIL_API_KEY;
@@ -484,11 +516,12 @@ Return ONLY a valid JSON object with EXACTLY these keys:
   "score": <number 0-100>,
   "missingSkills": ["<skill1>", "<skill2>", "<skill3>"],
   "strengths": ["<strength1>", "<strength2>"],
-  "suggestions": ["<suggestion1>", "<suggestion2>", "<suggestion3>"]
+  "suggestions": ["<suggestion1>", "<suggestion2>", "<suggestion3>"],
+  "improvedBullets": ["<rewritten impact bullet 1>", "<rewritten impact bullet 2>"]
 }`;
 
-        const userPrompt = `Target Role: ${targetRole}
-Job Description: ${String(jobDescription || '').slice(0, 2000) || 'Standard industry requirements for ' + targetRole}
+        const userPrompt = `Target Role: ${String(targetRole).slice(0, 120)}
+Job Description: ${String(jobDescription || '').slice(0, 2000) || 'Standard industry requirements for ' + String(targetRole).slice(0, 120)}
 Resume Content:
 ${cleanResume.slice(0, 4500)}`;
 
@@ -496,19 +529,21 @@ ${cleanResume.slice(0, 4500)}`;
             systemPrompt,
             userPrompt,
             temperature: 0.3,
-            maxTokens: 1000,
+            maxTokens: 1100,
         });
 
         if (aiResponse.success) {
             const parsed = parseModelJson(aiResponse.content, null);
-            const numericScore = typeof parsed?.score === 'number' ? parsed.score : parsed?.atsScore;
-            if (parsed && typeof numericScore === 'number') {
+            const rawScore = typeof parsed?.score === 'number' ? parsed.score : parsed?.atsScore;
+            if (parsed && typeof rawScore === 'number') {
+                const clampedScore = Math.max(0, Math.min(100, Math.round(rawScore)));
                 return res.status(200).json({
-                    score: numericScore,
-                    atsScore: numericScore,
+                    score: clampedScore,
+                    atsScore: clampedScore,
                     missingSkills: Array.isArray(parsed.missingSkills) ? parsed.missingSkills : [],
                     strengths: Array.isArray(parsed.strengths) ? parsed.strengths : [],
                     suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions : [],
+                    improvedBullets: Array.isArray(parsed.improvedBullets) ? parsed.improvedBullets : [],
                     aiAvailable: true,
                     isAiGenerated: true,
                     provider: aiResponse.provider,
@@ -532,11 +567,245 @@ ${cleanResume.slice(0, 4500)}`;
     });
 }
 
+async function aiMatchJobRoute(req, res) {
+    if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+    await getAuthenticatedUser(req, true);
+
+    const { jobTitle = 'Target Role', company = '', jobDescription = '', skills = [], resumeText = '' } = await readJsonBody(req);
+    const cleanJd = String(jobDescription || '').trim();
+    if (!cleanJd || cleanJd.length < 20) {
+        return res.status(400).json({ error: 'Job description must be at least 20 characters.' });
+    }
+
+    const config = getAiConfig();
+    if (!config.isConfigured) {
+        return res.status(503).json({
+            aiAvailable: false,
+            isAiGenerated: false,
+            provider: 'none',
+            error: 'AI API key is not configured on the server. Using local skill matcher instead.',
+        });
+    }
+
+    const candidateSkills = Array.isArray(skills) ? skills.map(String).slice(0, 40) : [];
+    const systemPrompt = `You are a technical recruiter comparing a candidate profile against a job description.
+Return ONLY valid JSON with EXACTLY these keys:
+{
+  "matchPercentage": <integer 0-100>,
+  "matchingSkills": ["<matched skill>"],
+  "missingSkills": ["<missing skill>"],
+  "explanation": "<2 concise sentences explaining fit based only on evidence>",
+  "recommendations": ["<actionable recommendation 1>", "<actionable recommendation 2>"]
+}`;
+
+    const userPrompt = `Role: ${String(jobTitle).slice(0, 120)}${company ? ` at ${String(company).slice(0, 100)}` : ''}
+Candidate Skills: ${candidateSkills.join(', ') || 'See resume content'}
+Candidate Resume Summary: ${String(resumeText || '').slice(0, 2500)}
+Job Description:
+${cleanJd.slice(0, 3000)}`;
+
+    const aiResponse = await callAiCompletion({
+        systemPrompt,
+        userPrompt,
+        temperature: 0.25,
+        maxTokens: 900,
+    });
+
+    if (aiResponse.success) {
+        const parsed = parseModelJson(aiResponse.content, null);
+        if (parsed && typeof parsed.matchPercentage === 'number') {
+            const clamped = Math.max(0, Math.min(100, Math.round(parsed.matchPercentage)));
+            return res.status(200).json({
+                matchPercentage: clamped,
+                matchingSkills: Array.isArray(parsed.matchingSkills) ? parsed.matchingSkills : [],
+                missingSkills: Array.isArray(parsed.missingSkills) ? parsed.missingSkills : [],
+                explanation: typeof parsed.explanation === 'string' ? parsed.explanation : '',
+                recommendations: Array.isArray(parsed.recommendations) ? parsed.recommendations : [],
+                aiAvailable: true,
+                isAiGenerated: true,
+                provider: aiResponse.provider,
+            });
+        }
+    }
+
+    return res.status(502).json({
+        aiAvailable: false,
+        isAiGenerated: false,
+        provider: 'none',
+        error: aiResponse.reason || 'AI job matching failed or timed out.',
+    });
+}
+
+async function aiGenerateQuestionsRoute(req, res) {
+    if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+    await getAuthenticatedUser(req, true);
+
+    const { role = 'Full Stack Developer', difficulty = 'intermediate', category = 'All-Around', count = 3 } = await readJsonBody(req);
+    const questionCount = Math.max(1, Math.min(10, Number(count) || 3));
+
+    const config = getAiConfig();
+    if (!config.isConfigured) {
+        return res.status(503).json({
+            aiAvailable: false,
+            isAiGenerated: false,
+            provider: 'none',
+            error: 'AI API key is not configured on the server. Using curated question bank instead.',
+        });
+    }
+
+    const systemPrompt = `You are a senior technical interviewer generating ${questionCount} realistic interview questions for ${String(role).slice(0, 100)} (${difficulty} level, focus: ${category}).
+Return ONLY a valid JSON object:
+{
+  "questions": [
+    {
+      "text": "<clear interview question>",
+      "category": "<Technical|Architecture|System Design|Behavioral|JavaScript|React|Backend|Databases>",
+      "expectedKeywords": ["<keyword1>", "<keyword2>", "<keyword3>", "<keyword4>"],
+      "timeLimit": 120
+    }
+  ]
+}`;
+
+    const aiResponse = await callAiCompletion({
+        systemPrompt,
+        userPrompt: `Generate ${questionCount} distinct interview questions for ${role} at ${difficulty} level focusing on ${category}.`,
+        temperature: 0.5,
+        maxTokens: 1200,
+    });
+
+    if (aiResponse.success) {
+        const parsed = parseModelJson(aiResponse.content, null);
+        if (parsed && Array.isArray(parsed.questions) && parsed.questions.length > 0) {
+            const sanitized = parsed.questions.slice(0, questionCount).map((q, idx) => ({
+                id: `ai-q-${Date.now()}-${idx}`,
+                role,
+                difficulty,
+                category: typeof q.category === 'string' ? q.category : category,
+                text: String(q.text || '').trim(),
+                expectedKeywords: Array.isArray(q.expectedKeywords) ? q.expectedKeywords.map(String) : [],
+                timeLimit: typeof q.timeLimit === 'number' ? Math.max(60, Math.min(300, q.timeLimit)) : 120,
+            })).filter((q) => q.text.length > 10);
+
+            if (sanitized.length > 0) {
+                return res.status(200).json({
+                    questions: sanitized,
+                    aiAvailable: true,
+                    isAiGenerated: true,
+                    provider: aiResponse.provider,
+                });
+            }
+        }
+    }
+
+    return res.status(502).json({
+        aiAvailable: false,
+        isAiGenerated: false,
+        provider: 'none',
+        error: aiResponse.reason || 'AI question generation failed or timed out.',
+    });
+}
+
+async function aiGenerateRoadmapRoute(req, res) {
+    if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+    await getAuthenticatedUser(req, true);
+
+    const { targetRole = 'Full Stack Developer', skillLevel = 'intermediate', careerGoal = '', currentSkills = [] } = await readJsonBody(req);
+    const config = getAiConfig();
+    if (!config.isConfigured) {
+        return res.status(503).json({
+            aiAvailable: false,
+            isAiGenerated: false,
+            provider: 'none',
+            error: 'AI API key is not configured on the server. Using curated roadmap curriculum instead.',
+        });
+    }
+
+    const safeSkills = Array.isArray(currentSkills) ? currentSkills.map(String).slice(0, 30) : [];
+    const systemPrompt = `You are a principal engineering mentor creating a personalized career learning roadmap.
+Use ONLY real HTTPS official documentation URLs (e.g. https://react.dev, https://developer.mozilla.org, https://nodejs.org, https://www.postgresql.org/docs, https://docs.docker.com, https://www.typescriptlang.org/docs, https://kubernetes.io/docs).
+Return ONLY a valid JSON object:
+{
+  "matchPercentage": <integer 0-100>,
+  "missingSkills": ["<skill1>", "<skill2>"],
+  "steps": [
+    {
+      "id": "step-1",
+      "title": "<milestone title>",
+      "description": "<clear practical summary>",
+      "level": "<beginner|intermediate|advanced>",
+      "phase": "<Phase 1: ...>",
+      "completed": false,
+      "priority": "<high|recommended|optional>",
+      "relatedSkill": "<skill>",
+      "projectIdea": "<hands-on practice project>",
+      "resources": [{ "name": "<resource title>", "url": "https://...", "type": "docs" }]
+    }
+  ]
+}`;
+
+    const aiResponse = await callAiCompletion({
+        systemPrompt,
+        userPrompt: `Target Role: ${String(targetRole).slice(0, 120)}
+Experience Level: ${skillLevel}
+Career Goal: ${String(careerGoal || '').slice(0, 200)}
+Current Skills: ${safeSkills.join(', ') || 'None specified'}`,
+        temperature: 0.35,
+        maxTokens: 1600,
+    });
+
+    if (aiResponse.success) {
+        const parsed = parseModelJson(aiResponse.content, null);
+        if (parsed && Array.isArray(parsed.steps) && parsed.steps.length > 0) {
+            const sanitizedSteps = parsed.steps.slice(0, 12).map((step, idx) => ({
+                id: `step-${idx + 1}`,
+                title: String(step.title || `Milestone ${idx + 1}`),
+                description: String(step.description || ''),
+                level: ['beginner', 'intermediate', 'advanced'].includes(step.level) ? step.level : skillLevel,
+                phase: String(step.phase || 'Phase 1: Core Foundations'),
+                completed: false,
+                priority: ['high', 'recommended', 'optional'].includes(step.priority) ? step.priority : 'recommended',
+                relatedSkill: typeof step.relatedSkill === 'string' ? step.relatedSkill : undefined,
+                projectIdea: typeof step.projectIdea === 'string' ? step.projectIdea : undefined,
+                resources: Array.isArray(step.resources)
+                    ? step.resources
+                          .filter((r) => typeof r?.url === 'string' && r.url.startsWith('https://'))
+                          .map((r) => ({ name: String(r.name || 'Documentation'), url: r.url, type: r.type || 'docs' }))
+                    : [],
+            }));
+
+            return res.status(200).json({
+                matchPercentage: Math.max(0, Math.min(100, Math.round(Number(parsed.matchPercentage) || 50))),
+                missingSkills: Array.isArray(parsed.missingSkills) ? parsed.missingSkills.map(String) : [],
+                steps: sanitizedSteps,
+                aiAvailable: true,
+                isAiGenerated: true,
+                provider: aiResponse.provider,
+            });
+        }
+    }
+
+    return res.status(502).json({
+        aiAvailable: false,
+        isAiGenerated: false,
+        provider: 'none',
+        error: aiResponse.reason || 'AI roadmap generation failed or timed out.',
+    });
+}
+
 // -----------------------------------------------------------------------------
-// Database Entity Routes
+// Database Entity Routes (Whitelisted Fields + Strict User Ownership)
 // -----------------------------------------------------------------------------
+function ensureServerSupabaseConfigured(res) {
+    if (!isServerSupabaseConfigured) {
+        res.status(503).json({ error: 'Database service is not configured on the server.' });
+        return false;
+    }
+    return true;
+}
+
 async function profileRoute(req, res) {
     const user = await getAuthenticatedUser(req);
+    if (!ensureServerSupabaseConfigured(res)) return;
 
     if (req.method === 'GET') {
         let { data: profile } = await supabase.from('profiles').select('*').eq('user_id', user.id).maybeSingle();
@@ -605,9 +874,18 @@ async function profileRoute(req, res) {
 
     if (req.method === 'PUT' || req.method === 'POST') {
         const body = await readJsonBody(req);
+        const safeFields = pickFields(body, [
+            'full_name',
+            'headline',
+            'bio',
+            'target_role',
+            'experience_level',
+            'skills',
+            'resume_text',
+        ]);
         const { data, error } = await supabase
             .from('profiles')
-            .upsert({ ...body, user_id: user.id, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+            .upsert({ ...safeFields, user_id: user.id, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
             .select()
             .single();
 
@@ -620,6 +898,7 @@ async function profileRoute(req, res) {
 
 async function jobsRoute(req, res) {
     if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+    if (!ensureServerSupabaseConfigured(res)) return;
 
     const { skills, location, type } = req.query;
     const { data, error } = await supabase.from('jobs').select('*');
@@ -634,13 +913,13 @@ async function jobsRoute(req, res) {
     if (location) filtered = filtered.filter((job) => job.location?.toLowerCase().includes(String(location).toLowerCase()));
 
     if (skills) {
-        const skillArray = String(skills).split(',').map((s) => s.trim().toLowerCase());
+        const skillArray = String(skills).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
         filtered = filtered
             .map((job) => {
                 const jobSkills = (job.required_skills || job.skills_required || []).map((skill) => String(skill).toLowerCase());
                 const matches = skillArray.filter((skill) => jobSkills.some((js) => js.includes(skill) || skill.includes(js)));
-                const match_percentage = Math.round((matches.length / Math.max(jobSkills.length, 1)) * 100);
-                return { ...job, match_percentage: Math.min(match_percentage + 15, 100) };
+                const match_percentage = jobSkills.length > 0 ? Math.round((matches.length / jobSkills.length) * 100) : 0;
+                return { ...job, match_percentage };
             })
             .sort((a, b) => b.match_percentage - a.match_percentage);
 
@@ -652,6 +931,7 @@ async function jobsRoute(req, res) {
 
 async function savedJobsRoute(req, res) {
     const user = await getAuthenticatedUser(req);
+    if (!ensureServerSupabaseConfigured(res)) return;
 
     if (req.method === 'GET') {
         const { data, error } = await supabase.from('saved_jobs').select('job_id').eq('user_id', user.id);
@@ -661,6 +941,7 @@ async function savedJobsRoute(req, res) {
 
     if (req.method === 'POST') {
         const { job_id, match_score, notes } = await readJsonBody(req);
+        if (!job_id) return res.status(400).json({ error: 'job_id is required' });
         const { data, error } = await supabase
             .from('saved_jobs')
             .upsert({ user_id: user.id, job_id, match_score: match_score || 0, notes }, { onConflict: 'user_id,job_id' })
@@ -671,6 +952,7 @@ async function savedJobsRoute(req, res) {
 
     if (req.method === 'DELETE') {
         const { job_id } = await readJsonBody(req);
+        if (!job_id) return res.status(400).json({ error: 'job_id is required' });
         const { error } = await supabase.from('saved_jobs').delete().eq('user_id', user.id).eq('job_id', job_id);
         if (error) throw error;
         return res.status(200).json({ ok: true });
@@ -681,6 +963,7 @@ async function savedJobsRoute(req, res) {
 
 async function jobMatchesRoute(req, res) {
     const user = await getAuthenticatedUser(req);
+    if (!ensureServerSupabaseConfigured(res)) return;
 
     if (req.method === 'GET') {
         const { data, error } = await supabase
@@ -694,9 +977,19 @@ async function jobMatchesRoute(req, res) {
 
     if (req.method === 'POST') {
         const body = await readJsonBody(req);
+        const safeFields = pickFields(body, [
+            'id',
+            'job_title',
+            'company',
+            'match_percentage',
+            'matching_skills',
+            'missing_skills',
+            'recommendations',
+            'job_description',
+        ]);
         const { data, error } = await supabase
             .from('job_matches')
-            .insert({ ...body, user_id: user.id })
+            .insert({ ...safeFields, user_id: user.id })
             .select()
             .single();
         if (error) throw error;
@@ -705,6 +998,7 @@ async function jobMatchesRoute(req, res) {
 
     if (req.method === 'DELETE') {
         const { id } = await readJsonBody(req);
+        if (!id) return res.status(400).json({ error: 'id is required' });
         const { error } = await supabase.from('job_matches').delete().eq('id', id).eq('user_id', user.id);
         if (error) throw error;
         return res.status(200).json({ ok: true });
@@ -715,6 +1009,7 @@ async function jobMatchesRoute(req, res) {
 
 async function interviewsRoute(req, res) {
     const user = await getAuthenticatedUser(req);
+    if (!ensureServerSupabaseConfigured(res)) return;
 
     if (req.method === 'GET') {
         const { data, error } = await supabase
@@ -728,9 +1023,21 @@ async function interviewsRoute(req, res) {
 
     if (req.method === 'POST') {
         const body = await readJsonBody(req);
+        const safeFields = pickFields(body, [
+            'id',
+            'role',
+            'difficulty',
+            'category',
+            'score',
+            'questions',
+            'answers',
+            'feedbacks',
+            'suggestions',
+            'summary',
+        ]);
         const { data, error } = await supabase
             .from('interviews')
-            .insert({ ...body, user_id: user.id })
+            .insert({ ...safeFields, user_id: user.id })
             .select()
             .single();
         if (error) throw error;
@@ -738,10 +1045,22 @@ async function interviewsRoute(req, res) {
     }
 
     if (req.method === 'PUT') {
-        const { id, ...updates } = await readJsonBody(req);
+        const { id, ...rawUpdates } = await readJsonBody(req);
+        if (!id) return res.status(400).json({ error: 'id is required' });
+        const safeUpdates = pickFields(rawUpdates, [
+            'role',
+            'difficulty',
+            'category',
+            'score',
+            'questions',
+            'answers',
+            'feedbacks',
+            'suggestions',
+            'summary',
+        ]);
         const { data, error } = await supabase
             .from('interviews')
-            .update(updates)
+            .update(safeUpdates)
             .eq('id', id)
             .eq('user_id', user.id)
             .select()
@@ -752,6 +1071,7 @@ async function interviewsRoute(req, res) {
 
     if (req.method === 'DELETE') {
         const { id } = await readJsonBody(req);
+        if (!id) return res.status(400).json({ error: 'id is required' });
         const { error } = await supabase.from('interviews').delete().eq('id', id).eq('user_id', user.id);
         if (error) throw error;
         return res.status(200).json({ ok: true });
@@ -762,6 +1082,7 @@ async function interviewsRoute(req, res) {
 
 async function resumesRoute(req, res) {
     const user = await getAuthenticatedUser(req);
+    if (!ensureServerSupabaseConfigured(res)) return;
 
     if (req.method === 'GET') {
         const { data, error } = await supabase
@@ -775,9 +1096,19 @@ async function resumesRoute(req, res) {
 
     if (req.method === 'POST') {
         const body = await readJsonBody(req);
+        const safeFields = pickFields(body, [
+            'id',
+            'title',
+            'content',
+            'target_role',
+            'ats_score',
+            'missing_skills',
+            'strengths',
+            'suggestions',
+        ]);
         const { data, error } = await supabase
             .from('resumes')
-            .insert({ ...body, user_id: user.id })
+            .insert({ ...safeFields, user_id: user.id })
             .select()
             .single();
         if (error) throw error;
@@ -786,6 +1117,7 @@ async function resumesRoute(req, res) {
 
     if (req.method === 'DELETE') {
         const { id } = await readJsonBody(req);
+        if (!id) return res.status(400).json({ error: 'id is required' });
         const { error } = await supabase.from('resumes').delete().eq('id', id).eq('user_id', user.id);
         if (error) throw error;
         return res.status(200).json({ ok: true });
@@ -796,6 +1128,7 @@ async function resumesRoute(req, res) {
 
 async function roadmapsRoute(req, res) {
     const user = await getAuthenticatedUser(req);
+    if (!ensureServerSupabaseConfigured(res)) return;
 
     if (req.method === 'GET') {
         const { data, error } = await supabase
@@ -809,9 +1142,18 @@ async function roadmapsRoute(req, res) {
 
     if (req.method === 'POST') {
         const body = await readJsonBody(req);
+        const safeFields = pickFields(body, [
+            'id',
+            'goal',
+            'skill_level',
+            'current_skills',
+            'match_percentage',
+            'missing_skills',
+            'steps',
+        ]);
         const { data, error } = await supabase
             .from('roadmaps')
-            .insert({ ...body, user_id: user.id })
+            .insert({ ...safeFields, user_id: user.id })
             .select()
             .single();
         if (error) throw error;
@@ -819,10 +1161,19 @@ async function roadmapsRoute(req, res) {
     }
 
     if (req.method === 'PUT') {
-        const { id, ...updates } = await readJsonBody(req);
+        const { id, ...rawUpdates } = await readJsonBody(req);
+        if (!id) return res.status(400).json({ error: 'id is required' });
+        const safeUpdates = pickFields(rawUpdates, [
+            'goal',
+            'skill_level',
+            'current_skills',
+            'match_percentage',
+            'missing_skills',
+            'steps',
+        ]);
         const { data, error } = await supabase
             .from('roadmaps')
-            .update({ ...updates, updated_at: new Date().toISOString() })
+            .update({ ...safeUpdates, updated_at: new Date().toISOString() })
             .eq('id', id)
             .eq('user_id', user.id)
             .select()
@@ -833,6 +1184,7 @@ async function roadmapsRoute(req, res) {
 
     if (req.method === 'DELETE') {
         const { id } = await readJsonBody(req);
+        if (!id) return res.status(400).json({ error: 'id is required' });
         const { error } = await supabase.from('roadmaps').delete().eq('id', id).eq('user_id', user.id);
         if (error) throw error;
         return res.status(200).json({ ok: true });
@@ -843,13 +1195,13 @@ async function roadmapsRoute(req, res) {
 
 async function portfoliosRoute(req, res) {
     if (req.method === 'GET' && req.query.slug) {
-        if (!isServerSupabaseConfigured) {
-            return res.status(503).json({ error: 'Database service not configured' });
-        }
+        if (!ensureServerSupabaseConfigured(res)) return;
+        const cleanSlug = String(req.query.slug).toLowerCase().replace(/[^a-z0-9-]/g, '');
+        if (!cleanSlug) return res.status(400).json({ error: 'Invalid slug' });
         const { data, error } = await supabase
             .from('portfolios')
             .select('slug, name, title, bio, skills, experience, education, projects, social_links, theme, published, updated_at')
-            .eq('slug', String(req.query.slug).toLowerCase())
+            .eq('slug', cleanSlug)
             .eq('published', true)
             .single();
         if (error || !data) return res.status(404).json({ error: 'Not found' });
@@ -857,6 +1209,7 @@ async function portfoliosRoute(req, res) {
     }
 
     const user = await getAuthenticatedUser(req);
+    if (!ensureServerSupabaseConfigured(res)) return;
 
     if (req.method === 'GET') {
         const { data, error } = await supabase.from('portfolios').select('*').eq('user_id', user.id).maybeSingle();
@@ -866,12 +1219,33 @@ async function portfoliosRoute(req, res) {
 
     if (req.method === 'POST' || req.method === 'PUT') {
         const body = await readJsonBody(req);
+        const safeFields = pickFields(body, [
+            'slug',
+            'name',
+            'title',
+            'bio',
+            'skills',
+            'experience',
+            'education',
+            'projects',
+            'social_links',
+            'theme',
+            'published',
+        ]);
+        if (safeFields.slug) {
+            safeFields.slug = String(safeFields.slug).toLowerCase().replace(/[^a-z0-9-]/g, '');
+        }
         const { data, error } = await supabase
             .from('portfolios')
-            .upsert({ ...body, user_id: user.id, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+            .upsert({ ...safeFields, user_id: user.id, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
             .select()
             .single();
-        if (error) throw error;
+        if (error) {
+            if (error.code === '23505') {
+                return res.status(409).json({ error: 'This portfolio URL slug is already taken. Please choose another.' });
+            }
+            throw error;
+        }
         return res.status(200).json(data);
     }
 
@@ -880,6 +1254,7 @@ async function portfoliosRoute(req, res) {
 
 async function userActivitiesRoute(req, res) {
     const user = await getAuthenticatedUser(req);
+    if (!ensureServerSupabaseConfigured(res)) return;
 
     if (req.method === 'GET') {
         const { data, error } = await supabase
@@ -894,9 +1269,10 @@ async function userActivitiesRoute(req, res) {
 
     if (req.method === 'POST') {
         const body = await readJsonBody(req);
+        const safeFields = pickFields(body, ['id', 'type', 'title', 'details']);
         const { data, error } = await supabase
             .from('user_activities')
-            .insert({ ...body, user_id: user.id })
+            .insert({ ...safeFields, user_id: user.id })
             .select()
             .single();
         if (error) throw error;
@@ -916,6 +1292,9 @@ const routeMap = {
     'ai-evaluate-interview': aiEvaluateInterviewRoute,
     'ai-analyze-resume': aiAnalyzeResumeRoute,
     'analyze-resume': aiAnalyzeResumeRoute,
+    'ai-match-job': aiMatchJobRoute,
+    'ai-generate-questions': aiGenerateQuestionsRoute,
+    'ai-generate-roadmap': aiGenerateRoadmapRoute,
     profile: profileRoute,
     jobs: jobsRoute,
     saved_jobs: savedJobsRoute,
@@ -938,7 +1317,7 @@ const routeMap = {
 };
 
 export default async function handler(req, res) {
-    setCorsHeaders(res);
+    setCorsHeaders(req, res);
     const routeName = getRouteName(req);
     if (!routeName || routeName.includes('..')) {
         return res.status(404).json({ error: 'Not found' });
@@ -970,7 +1349,10 @@ export default async function handler(req, res) {
             if (message === 'Unauthorized' || message === 'Invalid token') {
                 return res.status(401).json({ error: message });
             }
-            if (message === 'Token expired') {
+            if (message === 'Request payload too large') {
+                return res.status(413).json({ error: message });
+            }
+            if (message === 'Token expired' || message === 'Invalid JSON payload') {
                 return res.status(400).json({ error: message });
             }
             return res.status(500).json({ error: message });

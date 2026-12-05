@@ -82,38 +82,16 @@ export default function PortfolioBuilder() {
   const [headline, setHeadline] = useState('');
   const [bio, setBio] = useState('');
   const [theme, setTheme] = useState<'modern' | 'executive' | 'creative' | 'cyber'>('modern');
+  const [published, setPublished] = useState(true);
   const [skillsText, setSkillsText] = useState('');
   const [email, setEmail] = useState('');
   const [github, setGithub] = useState('');
   const [linkedin, setLinkedin] = useState('');
   const [website, setWebsite] = useState('');
 
-  const [projects, setProjects] = useState<PortfolioProject[]>([
-    {
-      title: 'Collaborative Task Workspace',
-      description: 'Built a full-stack collaborative productivity web application with real-time updates and PostgreSQL backend.',
-      link: '',
-      github: '',
-      tags: 'React, TypeScript, Node.js, PostgreSQL'
-    }
-  ]);
-
-  const [experience, setExperience] = useState<WorkExperience[]>([
-    {
-      role: 'Software Engineer',
-      company: 'TechFlow Systems',
-      duration: '2023 - Present',
-      highlights: 'Built responsive client web applications with React and Tailwind CSS, improving page load speed by 35%.'
-    }
-  ]);
-
-  const [education, setEducation] = useState<EducationItem[]>([
-    {
-      degree: 'B.S. in Computer Science',
-      institution: 'State University',
-      year: '2023'
-    }
-  ]);
+  const [projects, setProjects] = useState<PortfolioProject[]>([]);
+  const [experience, setExperience] = useState<WorkExperience[]>([]);
+  const [education, setEducation] = useState<EducationItem[]>([]);
 
   useEffect(() => {
     let isMounted = true;
@@ -130,7 +108,9 @@ export default function PortfolioBuilder() {
         let existingPortfolio: PortfolioData | null = null;
         const dbPortfolio = await getUserPortfolio(user.id);
 
+        let isPublished = true;
         if (dbPortfolio) {
+          isPublished = dbPortfolio.published ?? true;
           existingPortfolio = {
             id: dbPortfolio.id,
             slug: dbPortfolio.slug,
@@ -157,34 +137,13 @@ export default function PortfolioBuilder() {
           existingPortfolio = {
             slug: defaultSlug,
             name: initialName,
-            headline: profile?.headline || 'Full Stack Developer',
-            bio: profile?.bio || 'Software developer focused on building clean, user-friendly web applications.',
+            headline: profile?.headline || '',
+            bio: profile?.bio || '',
             theme: 'modern',
-            skills: profile?.skills || ['React', 'TypeScript', 'Node.js', 'PostgreSQL'],
-            projects: [
-              {
-                title: 'Real-Time Web Application',
-                description: 'Full-stack application built with React, TypeScript, and modern backend services.',
-                link: '',
-                github: '',
-                tags: 'React, TypeScript, Node.js'
-              }
-            ],
-            experience: [
-              {
-                role: 'Software Developer',
-                company: 'Tech Solutions',
-                duration: '2023 - Present',
-                highlights: 'Developed responsive frontend interfaces and integrated REST APIs.'
-              }
-            ],
-            education: [
-              {
-                degree: 'B.S. in Computer Science',
-                institution: 'University',
-                year: '2023'
-              }
-            ],
+            skills: profile?.skills || [],
+            projects: [],
+            experience: [],
+            education: [],
             socialLinks: {
               email: user.email || '',
               github: '',
@@ -194,6 +153,7 @@ export default function PortfolioBuilder() {
         }
 
         if (isMounted && existingPortfolio) {
+          setPublished(isPublished);
           setSlug(existingPortfolio.slug || defaultSlug);
           setName(existingPortfolio.name);
           setHeadline(existingPortfolio.headline);
@@ -204,9 +164,9 @@ export default function PortfolioBuilder() {
           setGithub(existingPortfolio.socialLinks.github || '');
           setLinkedin(existingPortfolio.socialLinks.linkedin || '');
           setWebsite(existingPortfolio.socialLinks.website || '');
-          if (existingPortfolio.projects?.length) setProjects(existingPortfolio.projects);
-          if (existingPortfolio.experience?.length) setExperience(existingPortfolio.experience);
-          if (existingPortfolio.education?.length) setEducation(existingPortfolio.education);
+          setProjects(existingPortfolio.projects || []);
+          setExperience(existingPortfolio.experience || []);
+          setEducation(existingPortfolio.education || []);
         }
       } catch (err) {
         console.error('Error loading portfolio:', err);
@@ -286,12 +246,21 @@ export default function PortfolioBuilder() {
           linkedin: linkedin.trim() || undefined,
           website: website.trim() || undefined,
         },
-        published: true,
+        published,
       });
 
       setSlug(cleanSlug);
-      await logUserActivity(user.id, 'portfolio_published', `Published portfolio at /p/${cleanSlug}`);
-      setStatusMessage({ text: 'Portfolio published and saved to your account.', type: 'success' });
+      await logUserActivity(
+        user.id,
+        published ? 'portfolio_published' : 'portfolio_saved',
+        published ? `Published portfolio at /p/${cleanSlug}` : `Saved draft portfolio (/p/${cleanSlug})`
+      );
+      setStatusMessage({
+        text: published
+          ? 'Portfolio saved and published to your public URL.'
+          : 'Portfolio saved as a private draft (not publicly visible).',
+        type: 'success',
+      });
       setTimeout(() => setStatusMessage(null), 4000);
     } catch (saveErr: unknown) {
       setStatusMessage({
@@ -437,10 +406,21 @@ export default function PortfolioBuilder() {
         <div className="lg:col-span-6 space-y-5">
           {/* Public Link & Theme */}
           <div className="bg-white dark:bg-[#1A221F] rounded-2xl p-5 sm:p-6 border border-[#E5E3DC] dark:border-[#2D3934] space-y-4 shadow-xs">
-            <h2 className="font-serif text-base font-bold text-[#002720] dark:text-white flex items-center gap-2">
-              <Globe className="w-4 h-4 text-[#002720] dark:text-[#A7DFCE]" />
-              Public URL &amp; Design Theme
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif text-base font-bold text-[#002720] dark:text-white flex items-center gap-2">
+                <Globe className="w-4 h-4 text-[#002720] dark:text-[#A7DFCE]" />
+                Public URL &amp; Design Theme
+              </h2>
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-[#002720] dark:text-white cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={published}
+                  onChange={(e) => setPublished(e.target.checked)}
+                  className="rounded border-[#E5E3DC] accent-[#002720] cursor-pointer"
+                />
+                <span>{published ? 'Publicly Listed' : 'Private Draft'}</span>
+              </label>
+            </div>
 
             <div className="grid sm:grid-cols-2 gap-4">
               <div>
@@ -555,16 +535,14 @@ export default function PortfolioBuilder() {
                     <span className="text-xs font-bold text-[#002720] dark:text-white">
                       Project #{pIdx + 1}
                     </span>
-                    {projects.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeProject(pIdx)}
-                        className="text-[#616B66] hover:text-[#BA1A1A] transition-colors"
-                        title="Remove project"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => removeProject(pIdx)}
+                      className="text-[#616B66] hover:text-[#BA1A1A] transition-colors cursor-pointer"
+                      title="Remove project"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
 
                   <input
@@ -659,15 +637,14 @@ export default function PortfolioBuilder() {
                     <span className="text-xs font-bold text-[#002720] dark:text-white">
                       Position #{eIdx + 1}
                     </span>
-                    {experience.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeExperience(eIdx)}
-                        className="text-[#616B66] hover:text-[#BA1A1A] transition-colors"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => removeExperience(eIdx)}
+                      className="text-[#616B66] hover:text-[#BA1A1A] transition-colors cursor-pointer"
+                      title="Remove experience"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
 
                   <div className="grid sm:grid-cols-3 gap-2">
@@ -749,16 +726,14 @@ export default function PortfolioBuilder() {
                     <span className="text-xs font-bold text-[#002720] dark:text-white">
                       Education #{edIdx + 1}
                     </span>
-                    {education.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => removeEducation(edIdx)}
-                        className="text-[#616B66] hover:text-[#BA1A1A] transition-colors cursor-pointer"
-                        title="Remove education"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => removeEducation(edIdx)}
+                      className="text-[#616B66] hover:text-[#BA1A1A] transition-colors cursor-pointer"
+                      title="Remove education"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                   <div className="grid sm:grid-cols-3 gap-2">
                     <input

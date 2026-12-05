@@ -80,6 +80,7 @@ export default function JobMatcher() {
   const [customJobCompany, setCustomJobCompany] = useState('Target Company');
   const [customJobDescription, setCustomJobDescription] = useState('');
   const [customMatchResult, setCustomMatchResult] = useState<MatchResult | null>(null);
+  const [customAiNotice, setCustomAiNotice] = useState<string | null>(null);
 
   // Results & Saved state
   const [jobsCatalog, setJobsCatalog] = useState(sampleJobs);
@@ -109,9 +110,11 @@ export default function JobMatcher() {
         ]);
 
         if (isMounted) {
-          const activeSkills = profile?.skills?.length
-            ? profile.skills
-            : ['React', 'TypeScript', 'Node.js', 'SQL'];
+          const fallbackFromResume =
+            profile?.resume_text || userResumes[0]?.content
+              ? extractSkillsFromText(profile?.resume_text || userResumes[0]?.content || '')
+              : [];
+          const activeSkills = profile?.skills?.length ? profile.skills : fallbackFromResume;
           setSkills(activeSkills);
           setSavedResumes(userResumes);
 
@@ -300,24 +303,68 @@ export default function JobMatcher() {
         if (!customJobDescription.trim()) {
           throw new Error('Please paste a job description to check your match.');
         }
+
         const customSkills = extractSkillsFromText(customJobDescription);
-        const match = calculateMatch(
+        const fallbackMatch = calculateMatch(
           mergedSkills,
           customSkills.length ? customSkills : ['Software Engineering'],
           customJobTitle
         );
+
+        let finalScore = fallbackMatch.score;
+        let finalMatched = fallbackMatch.matchedSkills;
+        let finalMissing = fallbackMatch.missingSkills;
+        let finalExplanation = fallbackMatch.matchExplanation;
+        let finalRecommendations = fallbackMatch.recommendations;
+        let notice = 'Matched using skill extraction rules.';
+
+        try {
+          const aiRes = await fetch('/api/ai-match-job', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify({
+              jobTitle: customJobTitle,
+              company: customJobCompany,
+              jobDescription: customJobDescription,
+              skills: mergedSkills,
+              resumeText,
+            }),
+          });
+          const aiData = await aiRes.json().catch(() => ({}));
+          if (aiRes.ok && aiData?.isAiGenerated === true && typeof aiData.matchPercentage === 'number') {
+            finalScore = aiData.matchPercentage;
+            finalMatched = Array.isArray(aiData.matchingSkills) && aiData.matchingSkills.length ? aiData.matchingSkills : finalMatched;
+            finalMissing = Array.isArray(aiData.missingSkills) ? aiData.missingSkills : finalMissing;
+            finalExplanation = aiData.explanation || finalExplanation;
+            finalRecommendations = Array.isArray(aiData.recommendations) && aiData.recommendations.length ? aiData.recommendations : finalRecommendations;
+            notice = `Matched with AI (${aiData.provider || 'AI model'}).`;
+          } else if (aiData?.error) {
+            notice = `Skill-based matcher active (${aiData.error})`;
+          }
+        } catch {
+          notice = 'Skill-based matcher active (AI server unreachable).';
+        }
+
+        setCustomAiNotice(notice);
 
         const matchResult: MatchResult = {
           job: {
             id: crypto.randomUUID(),
             title: customJobTitle,
             company: customJobCompany,
-            required_skills: customSkills,
+            required_skills: mergeUniqueSkills(finalMatched, finalMissing),
             description: customJobDescription,
             location: 'Specified in JD',
             type: 'Custom Listing',
           },
-          ...match,
+          score: finalScore,
+          matchedSkills: finalMatched,
+          missingSkills: finalMissing,
+          matchExplanation: finalExplanation,
+          recommendations: finalRecommendations,
         };
 
         setCustomMatchResult(matchResult);
@@ -326,15 +373,15 @@ export default function JobMatcher() {
           id: matchResult.job.id,
           job_title: customJobTitle,
           company: customJobCompany,
-          match_percentage: match.score,
-          matching_skills: match.matchedSkills,
-          missing_skills: match.missingSkills,
-          recommendations: [match.matchExplanation],
+          match_percentage: finalScore,
+          matching_skills: finalMatched,
+          missing_skills: finalMissing,
+          recommendations: finalRecommendations.length ? finalRecommendations : [finalExplanation],
           job_description: customJobDescription,
         });
 
         setSavedAnalyses((prev) => [savedRecord, ...prev.filter((m) => m.id !== savedRecord.id)]);
-        await logUserActivity(user.id, 'job_match', `Matched with ${customJobTitle} (${match.score}% fit)`);
+        await logUserActivity(user.id, 'job_match', `Matched with ${customJobTitle} (${finalScore}% fit)`);
       } else {
         const matches = matchJobs(mergedSkills, jobsCatalog, 25);
         setResults(matches);
@@ -861,6 +908,11 @@ export default function JobMatcher() {
                 {customMatchResult.job.title}
               </h2>
               <p className="text-xs text-[#616B66]">{customMatchResult.job.company}</p>
+              {customAiNotice && (
+                <span className="inline-block mt-1.5 text-[11px] px-2 py-0.5 rounded-md bg-[#F7F6F2] dark:bg-[#202925] border border-[#E5E3DC] dark:border-[#2D3934] text-[#48534E] dark:text-[#9BAAA3]">
+                  {customAiNotice}
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-2">
               <span className="px-3.5 py-1.5 rounded-full bg-[#DBE6D8] border border-[#002720]/20 text-[#002720] font-bold text-sm">

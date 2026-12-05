@@ -18,7 +18,8 @@ export default function Auth() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const redirectUrl = searchParams.get('redirect') || '/dashboard';
+  const rawRedirect = searchParams.get('redirect') || '/dashboard';
+  const redirectUrl = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/dashboard';
 
   const [mode, setMode] = useState<AuthMode>(() => {
     const urlMode = searchParams.get('mode');
@@ -66,7 +67,8 @@ export default function Auth() {
     setGoogleLoading(true);
     setMessage('');
     try {
-      await signInWithGoogle(redirectUrl);
+      const { error } = await signInWithGoogle(redirectUrl);
+      if (error) throw error;
     } catch (err: unknown) {
       setMessageType('error');
       setMessage(err instanceof Error ? err.message : 'Google authentication failed');
@@ -91,8 +93,8 @@ export default function Auth() {
         if (!cleanEmail || !cleanEmail.includes('@')) {
           throw new Error('Please enter a valid email address.');
         }
-        if (!password || password.length < 6) {
-          throw new Error('Password must be at least 6 characters long.');
+        if (!password || password.length < 8) {
+          throw new Error('Password must be at least 8 characters long.');
         }
 
         if (isSupabaseConfigured) {

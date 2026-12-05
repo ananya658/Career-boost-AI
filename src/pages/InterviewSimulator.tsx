@@ -78,6 +78,8 @@ export default function InterviewSimulator() {
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [expandedInterviewId, setExpandedInterviewId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [startingSession, setStartingSession] = useState(false);
+  const [questionSourceNotice, setQuestionSourceNotice] = useState<string | null>(null);
 
   const roles = [
     'Full Stack Developer',
@@ -95,14 +97,14 @@ export default function InterviewSimulator() {
         Promise.resolve().then(() => {
           if (isMounted) setLoadingHistory(true);
         });
-        void getSavedInterviews(user.id)
-          .then((items) => {
-            if (isMounted) setPastInterviews(items);
-          })
-          .finally(() => {
-            if (isMounted) setLoadingHistory(false);
-          });
       }
+      void getSavedInterviews(user.id)
+        .then((items) => {
+          if (isMounted) setPastInterviews(items);
+        })
+        .finally(() => {
+          if (isMounted) setLoadingHistory(false);
+        });
 
       const unsubscribe = subscribeToUserChanges('interviews', user.id, () => {
         void getSavedInterviews(user.id).then((items) => {
@@ -135,32 +137,64 @@ export default function InterviewSimulator() {
     return () => clearInterval(interval);
   }, [isTimerRunning, timeLeft]);
 
-  const startInterview = () => {
+  const startInterview = async () => {
     setSaveError(null);
-    let availableQuestions = getQuestionsForRole(role, difficulty);
+    setStartingSession(true);
 
-    if (category === 'Behavioral') {
-      const filtered = availableQuestions.filter((q) => q.category === 'Behavioral');
-      if (filtered.length > 0) availableQuestions = filtered;
-    } else if (category === 'Architecture') {
-      const archCats = new Set([
-        'Architecture',
-        'System Design',
-        'Distributed Systems',
-        'Infrastructure',
-        'Reliability',
-        'Scalability',
-        'Frontend Architecture',
-      ]);
-      const filtered = availableQuestions.filter((q) => archCats.has(q.category));
-      if (filtered.length > 0) availableQuestions = filtered;
-    } else if (category === 'Technical') {
-      const nonTech = new Set(['Behavioral', 'Collaboration', 'Team Productivity', 'Workflow']);
-      const filtered = availableQuestions.filter((q) => !nonTech.has(q.category));
-      if (filtered.length > 0) availableQuestions = filtered;
+    let questions = [];
+    let notice = 'Questions selected from curated role-specific bank.';
+
+    try {
+      const res = await fetch('/api/ai-generate-questions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          role,
+          difficulty,
+          category,
+          count: questionCount,
+        }),
+      });
+      const aiData = await res.json().catch(() => ({}));
+      if (res.ok && aiData?.isAiGenerated === true && Array.isArray(aiData.questions) && aiData.questions.length > 0) {
+        questions = aiData.questions;
+        notice = `Generated dynamically with AI (${aiData.provider || 'AI model'}).`;
+      } else if (aiData?.error) {
+        notice = `Curated question bank active (${aiData.error})`;
+      }
+    } catch {
+      notice = 'Curated question bank active (AI server unreachable).';
     }
 
-    const questions = shuffleArray(availableQuestions).slice(0, questionCount);
+    if (questions.length === 0) {
+      let availableQuestions = getQuestionsForRole(role, difficulty);
+
+      if (category === 'Behavioral') {
+        const filtered = availableQuestions.filter((q) => q.category === 'Behavioral');
+        if (filtered.length > 0) availableQuestions = filtered;
+      } else if (category === 'Architecture') {
+        const archCats = new Set([
+          'Architecture',
+          'System Design',
+          'Distributed Systems',
+          'Infrastructure',
+          'Reliability',
+          'Scalability',
+          'Frontend Architecture',
+        ]);
+        const filtered = availableQuestions.filter((q) => archCats.has(q.category));
+        if (filtered.length > 0) availableQuestions = filtered;
+      } else if (category === 'Technical') {
+        const nonTech = new Set(['Behavioral', 'Collaboration', 'Team Productivity', 'Workflow']);
+        const filtered = availableQuestions.filter((q) => !nonTech.has(q.category));
+        if (filtered.length > 0) availableQuestions = filtered;
+      }
+
+      questions = shuffleArray(availableQuestions).slice(0, questionCount);
+    }
 
     const newSession: InterviewSession = {
       id: crypto.randomUUID(),
@@ -177,6 +211,7 @@ export default function InterviewSimulator() {
       totalScore: 0,
     };
 
+    setQuestionSourceNotice(notice);
     setSession(newSession);
     setPhase('interviewing');
     setTimeLeft(questions[0]?.timeLimit ?? 120);
@@ -184,6 +219,7 @@ export default function InterviewSimulator() {
     setCurrentAnswer('');
     setShowFeedback(false);
     setCurrentEvaluation(null);
+    setStartingSession(false);
   };
 
   const submitAnswer = async () => {
@@ -480,11 +516,16 @@ export default function InterviewSimulator() {
           <div className="pt-4 border-t border-[#E5E3DC]/70 dark:border-[#2D3934] flex justify-end">
             <button
               type="button"
-              onClick={startInterview}
-              className="px-6 py-3 rounded-xl bg-[#002720] dark:bg-[#20493F] text-white font-semibold text-xs hover:bg-[#173D35] transition-all flex items-center gap-2 shadow-xs cursor-pointer"
+              disabled={startingSession}
+              onClick={() => void startInterview()}
+              className="px-6 py-3 rounded-xl bg-[#002720] dark:bg-[#20493F] text-white font-semibold text-xs hover:bg-[#173D35] disabled:opacity-50 transition-all flex items-center gap-2 shadow-xs cursor-pointer"
             >
-              <Play className="w-3.5 h-3.5 fill-white" />
-              <span>Start Practice Session</span>
+              {startingSession ? (
+                <Clock className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Play className="w-3.5 h-3.5 fill-white" />
+              )}
+              <span>{startingSession ? 'Preparing Questions...' : 'Start Practice Session'}</span>
             </button>
           </div>
         </div>
@@ -535,9 +576,16 @@ export default function InterviewSimulator() {
 
           {/* Question Prompt Card */}
           <div className="bg-white dark:bg-[#1A221F] rounded-2xl p-6 sm:p-8 border border-[#E5E3DC] dark:border-[#2D3934] space-y-4 shadow-xs">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#C96F50] block">
-              Interview Question
-            </span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#C96F50]">
+                Interview Question
+              </span>
+              {questionSourceNotice && (
+                <span className="text-[11px] px-2 py-0.5 rounded-md bg-[#F7F6F2] dark:bg-[#202925] border border-[#E5E3DC] dark:border-[#2D3934] text-[#48534E] dark:text-[#9BAAA3]">
+                  {questionSourceNotice}
+                </span>
+              )}
+            </div>
             <h2 className="font-serif text-lg sm:text-xl font-bold text-[#002720] dark:text-white leading-relaxed">
               "{session.questions[session.currentQuestionIndex]?.text}"
             </h2>

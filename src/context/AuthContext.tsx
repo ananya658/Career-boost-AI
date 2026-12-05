@@ -141,7 +141,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     setSession(null);
   };
 
-  const signInWithGoogle = async (customRedirect?: string) => {
+  const signInWithGoogle = async (nextRoute?: string) => {
     if (!isSupabaseConfigured) {
       return {
         error: new Error(
@@ -150,7 +150,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       };
     }
     try {
-      const targetRedirect = customRedirect || `${window.location.origin}/auth/callback`;
+      const origin = window.location.origin;
+      const sanitizedNext =
+        nextRoute && nextRoute.startsWith('/') && !nextRoute.startsWith('//') && nextRoute !== '/dashboard'
+          ? nextRoute
+          : '';
+      const targetRedirect = sanitizedNext
+        ? `${origin}/auth/callback?next=${encodeURIComponent(sanitizedNext)}`
+        : `${origin}/auth/callback`;
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {

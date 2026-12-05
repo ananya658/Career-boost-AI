@@ -29,7 +29,8 @@ export default function AuthCallback() {
       return () => clearTimeout(timer);
     }
 
-    const nextDestination = searchParams.get('next') || '/dashboard';
+    const rawNext = searchParams.get('next') || '/dashboard';
+    const nextDestination = rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/dashboard';
 
     if (user) {
       navigate(nextDestination, { replace: true });

@@ -123,4 +123,76 @@ describe('Backend API Security & Route Integrity', () => {
     const pdfMod = await import('pdf-parse');
     assert.equal(typeof pdfMod.PDFParse, 'function');
   });
+
+  it('rejects unauthenticated callers on /api/ai-match-job, /api/ai-generate-questions, and /api/ai-generate-roadmap with 401', async () => {
+    for (const url of ['/api/ai-match-job', '/api/ai-generate-questions', '/api/ai-generate-roadmap']) {
+      const req = createMockReq({ method: 'POST', url, body: { role: 'Full Stack Developer' } });
+      const res = createMockRes();
+      await handler(req, res);
+      assert.equal(res.statusCode, 401, `Expected 401 for unauthenticated ${url}`);
+    }
+  });
+
+  it('fails closed with 503 and isAiGenerated=false on /api/ai-match-job, /api/ai-generate-questions, /api/ai-generate-roadmap when AI key is unset', async () => {
+    const cases = [
+      {
+        url: '/api/ai-match-job',
+        body: { jobTitle: 'Backend Dev', jobDescription: 'Looking for PostgreSQL, Node.js, TypeScript experience.' },
+      },
+      {
+        url: '/api/ai-generate-questions',
+        body: { role: 'Backend Developer', difficulty: 'intermediate', count: 3 },
+      },
+      {
+        url: '/api/ai-generate-roadmap',
+        body: { targetRole: 'Backend Developer', skillLevel: 'intermediate', currentSkills: ['Node.js'] },
+      },
+    ];
+
+    for (const c of cases) {
+      const req = createMockReq({
+        method: 'POST',
+        url: c.url,
+        headers: { authorization: 'Bearer demo-session-token-valid' },
+        body: c.body,
+      });
+      const res = createMockRes();
+      await handler(req, res);
+      assert.equal(res.statusCode, 503, `Expected 503 on ${c.url}`);
+      const data = JSON.parse(res.body);
+      assert.equal(data.isAiGenerated, false);
+      assert.equal(data.aiAvailable, false);
+    }
+  });
+
+  it('returns 400 on malformed JSON payload instead of crashing with 500', async () => {
+    const req = createMockReq({
+      method: 'POST',
+      url: '/api/signup-request',
+      body: '{invalid-json',
+    });
+    const res = createMockRes();
+    await handler(req, res);
+    assert.equal(res.statusCode, 400);
+  });
+
+  it('applies strict CORS origin allowlisting instead of wildcard * for untrusted origins', async () => {
+    const trustedReq = createMockReq({
+      method: 'GET',
+      url: '/api/health',
+      headers: { origin: 'https://career-boost-ai-nine.vercel.app' },
+    });
+    const trustedRes = createMockRes();
+    await handler(trustedReq, trustedRes);
+    assert.equal(trustedRes.getHeader('access-control-allow-origin'), 'https://career-boost-ai-nine.vercel.app');
+
+    const untrustedReq = createMockReq({
+      method: 'GET',
+      url: '/api/health',
+      headers: { origin: 'https://malicious.example.com' },
+    });
+    const untrustedRes = createMockRes();
+    await handler(untrustedReq, untrustedRes);
+    assert.equal(untrustedRes.getHeader('access-control-allow-origin'), undefined);
+  });
 });
